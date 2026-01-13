@@ -1,0 +1,220 @@
+<div class="rep-page">
+  <div class="main-content">
+    <div class="rep-list-panel">
+      <div class="header">
+        <h2>{{ 'STAFF.TITLE' | translate }}</h2>
+        <div class="controls search-controls">
+          <button class="filter-toggle" (click)="toggleFilters()" [attr.aria-expanded]="showFilters">☰ Filter</button>
+          <div class="search-fields" [class.open]="showFilters">
+            <input placeholder="Mecanographic number" [(ngModel)]="searchId" (keyup.enter)="load()" />
+            <input [placeholder]="'STAFF.NAME' | translate" [(ngModel)]="searchName" (keyup.enter)="load()" />
+            <input placeholder="Qualification" [(ngModel)]="searchQualification" (keyup.enter)="load()" />
+            <div class="search-actions">
+              <button class="search-btn" (click)="load()">Search</button>
+              <button class="btn-clear" (click)="clearFilters()">Clear</button>
+            </div>
+          </div>
+          <button class="create-toggle" (click)="onToggleCreate()">{{ (showCreatePanel ? 'STAFF.CLOSE' : 'STAFF.NEW') | translate }}</button>
+        </div>
+      </div>
+
+      <div *ngIf="errorMessage" class="error">{{errorMessage}}</div>
+      <div *ngIf="loading" class="loading">{{ 'STAFF.LOADING' | translate }}</div>
+
+      <div #tableWrap class="table-wrap" *ngIf="!loading && items.length">
+        <table>
+          <thead>
+          <tr>
+            <th class="sortable" (click)="setSort('id')">
+              {{ 'STAFF.ID' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'id'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('mecanographicNumber')">
+              Mec. No.
+              <span class="sort-indicator" *ngIf="sortState.field === 'mecanographicNumber'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('shortName')">
+              {{ 'STAFF.NAME' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'shortName'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('email')">
+              {{ 'STAFF.EMAIL' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'email'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('phone')">
+              Phone
+              <span class="sort-indicator" *ngIf="sortState.field === 'phone'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th>{{ 'STAFF.QUALIFICATIONS' | translate }}</th>
+            <th>{{ 'STAFF.SCHEDULE' | translate }}</th>
+            <th class="sortable" (click)="setSort('status')">
+              Status
+              <span class="sort-indicator" *ngIf="sortState.field === 'status'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('organizationId')">
+              Org ID
+              <span class="sort-indicator" *ngIf="sortState.field === 'organizationId'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th>{{ 'STAFF.ACTIONS' | translate }}</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let it of items" [class.editing]="editingModel && editingModel.id === it.id">
+            <td>{{it.id}}</td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.mecanographicNumber}}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id">
+                <input [(ngModel)]="editingModel.mecanographicNumber" />
+                <div class="field-error" *ngIf="editingFieldErrors['mecanographicNumber']">{{editingFieldErrors['mecanographicNumber']}}</div>
+              </div>
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.shortName}}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id">
+                <input [(ngModel)]="editingModel.shortName" />
+                <div class="field-error" *ngIf="editingFieldErrors['shortName']">{{editingFieldErrors['shortName']}}</div>
+              </div>
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.email}}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id">
+                <input type="email" [(ngModel)]="editingModel.email" />
+                <div class="field-error" *ngIf="editingFieldErrors['email']">{{editingFieldErrors['email']}}</div>
+              </div>
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.phone}}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id">
+                <input [(ngModel)]="editingModel.phone" />
+                <div class="field-error" *ngIf="editingFieldErrors['phone']">{{editingFieldErrors['phone']}}</div>
+              </div>
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{ (it.qualificationNames || []).join(', ') }}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id" class="inline-multiselect">
+                <div class="qual-list">
+                  <div *ngIf="qualificationAutoSelectMissing" class="notice"></div>
+                  <label *ngFor="let q of filteredQualifications">
+                    <input type="checkbox" [checked]="editingQualificationIds.includes(q.id)" (change)="onCheckboxChange($event, q.id)" />
+                    {{q.name}} (ID: {{q.id}})
+                  </label>
+                </div>
+              </div>
+            </td>
+            <td>
+              <ng-container *ngIf="!editingModel || editingModel.id !== it.id">
+                <button class="cal-btn icon-btn" (click)="$event.stopPropagation(); openSchedule(it)" aria-label="View schedule">
+                  <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                    <path d="M12 4.5C7.305 4.5 3.135 7.24 1.5 12c1.635 4.76 5.805 7.5 10.5 7.5s8.865-2.74 10.5-7.5C20.865 7.24 16.695 4.5 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  </svg>
+                </button>
+              </ng-container>
+              <ng-container *ngIf="editingModel && editingModel.id === it.id">
+                <button class="cal-btn" (click)="$event.stopPropagation(); toggleInlineSchedule()">Update Schedule</button>
+                <div *ngIf="$any(editingModel).showInlineSchedule" class="inline-schedule">
+                  <table>
+                    <tbody>
+                    <tr *ngFor="let d of weekdays">
+                      <td>{{d.label}}</td>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                          <input type="checkbox" [checked]="editingScheduleDayOff[d.key]" (change)="toggleDayOff($event, d.key)" />
+                          <ng-container *ngIf="!editingScheduleDayOff[d.key]; else dayOffStart">
+                            <input [(ngModel)]="$any(editingModel)[d.key + 'Start']" placeholder="HH:mm" size="5" [disabled]="editingScheduleDayOff[d.key]" />
+                          </ng-container>
+                          <ng-template #dayOffStart>
+                            <span class="day-off">day off</span>
+                          </ng-template>
+                        </div>
+                      </td>
+                      <td>
+                        <ng-container *ngIf="!editingScheduleDayOff[d.key]; else dayOffEnd">
+                          <input [(ngModel)]="$any(editingModel)[d.key + 'End']" placeholder="HH:mm" size="5" [disabled]="editingScheduleDayOff[d.key]" />
+                        </ng-container>
+                        <ng-template #dayOffEnd>
+                          <span class="day-off">day off</span>
+                        </ng-template>
+                      </td>
+                    </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </ng-container>
+            </td>
+            <td>
+              <span>{{ (editingModel && editingModel.id === it.id ? (editingModel.status || '—') : (it.status || '—')) }}</span>
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.organizationId}}</span>
+              <div *ngIf="editingModel && editingModel.id === it.id">
+                <input type="number" [(ngModel)]="editingModel.organizationId" />
+                <div class="field-error" *ngIf="editingFieldErrors['organizationId']">{{editingFieldErrors['organizationId']}}</div>
+              </div>
+            </td>
+            <td class="actions action-buttons">
+              <button
+                class="edit-btn icon-btn"
+                *ngIf="!editingModel || editingModel.id !== it.id"
+                (click)="$event.stopPropagation(); edit(it)"
+                aria-label="Edit">
+                <img src="/edit.png" alt="" aria-hidden="true" class="icon-image" />
+              </button>
+              <button *ngIf="!editingModel || editingModel.id !== it.id" class="deactivate-btn" (click)="$event.stopPropagation(); onDeactivate(it)" [disabled]="deactivatingIds.has(it.id!) || ((it.status || '').trim().toLowerCase() === 'unavailable')">Deactivate</button>
+              <button
+                *hasRole="'Admin'"
+                class="delete-btn icon-btn"
+                type="button"
+                (click)="$event.stopPropagation(); delete(it)"
+                [attr.aria-label]="'USER_MANAGEMENT.DELETE' | translate">
+                <img src="/trash.png" alt="" aria-hidden="true" />
+              </button>
+              <span *ngIf="editingModel && editingModel.id === it.id">
+                <button class="btn-save" (click)="$event.stopPropagation(); applyUpdate()">Save</button>
+                <button class="btn-cancel" (click)="$event.stopPropagation(); cancelEdit()">Cancel</button>
+              </span>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div *ngIf="!loading && !items.length" class="empty">{{ 'STAFF.NO_STAFF' | translate }}</div>
+    </div>
+
+    <!-- Schedule panel (right sidebar) -->
+    <aside *ngIf="selectedScheduleDisplay" class="schedule-side-panel">
+      <h3>Schedule</h3>
+      <table class="schedule-display">
+        <tbody>
+        <tr *ngFor="let d of ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']">
+          <td><strong>{{d}}</strong></td>
+          <td>
+            <ng-container *ngIf="selectedScheduleDisplay && selectedScheduleDisplay[d] as val">
+              <ng-container *ngIf="!isArray(val)">
+                {{ val }}
+              </ng-container>
+              <ng-container *ngIf="isArray(val)">
+                <div *ngFor="let v of $any(val)">{{v}}</div>
+              </ng-container>
+            </ng-container>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <pre *ngIf="showRawSchedule" style="margin-top:0.5rem;background:#f8fafc;padding:0.5rem;border-radius:6px;font-size:0.85rem;max-height:200px;overflow:auto;">{{ selectedSchedule | json }}</pre>
+
+      <!-- action buttons anchored to the bottom-right of the schedule panel -->
+      <div class="schedule-actions">
+        <div *ngIf="showRawSchedule" class="raw-indicator" style="align-self:center;font-size:0.9rem;color:#374151;margin-right:auto;">(Raw schedule)</div>
+        <button (click)="toggleRawSchedule()">{{ showRawSchedule ? 'Hide raw' : 'Show raw' }}</button>
+        <button (click)="closeSchedule()">Close</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Create panel (bottom) -->
+  <aside *ngIf="showCreatePanel" class="staff-create-panel">
+    <app-staff-form (saved)="onCreateSaved()" [initialModel]="createModel"></app-staff-form>
+  </aside>
+</div>

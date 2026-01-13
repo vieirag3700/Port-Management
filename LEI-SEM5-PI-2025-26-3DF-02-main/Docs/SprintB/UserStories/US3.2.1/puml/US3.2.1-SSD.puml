@@ -1,0 +1,42 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+title System Sequence Diagram (SSD) - US3.2.1 - Authenticate using the external IAM provider (Level 1)
+
+autonumber
+
+actor "System User" as User
+participant ":System" as System
+
+activate User
+
+User -> System : open SPA / protected route
+activate System
+    System -> System : detect user not authenticated
+    System --> User : redirect to IAM login page
+deactivate System
+
+User -> System : return from IAM with authentication response
+activate System
+    System -> System : validate IAM response
+    System -> System : establish authenticated session
+    System --> User : render SPA (authenticated)
+deactivate System
+
+User -> System : access protected functionality
+activate System
+    System -> System : verify user session with IAM
+    System --> User : allow access
+deactivate System
+
+... logout ...
+
+User -> System : logout
+activate System
+    System -> System : terminate session
+    System --> User : redirect to IAM logout page
+deactivate System
+
+deactivate User
+@enduml

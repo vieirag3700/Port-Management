@@ -1,0 +1,138 @@
+<div class="vessel-page" [class.has-side]="showCreatePanel">
+  <div class="vessel-list-panel">
+    <div class="header">
+      <h2>{{ 'VESSEL.TITLE' | translate }}</h2>
+      <div class="controls">
+        <input [placeholder]="'VESSEL.SEARCH_PLACEHOLDER' | translate" [(ngModel)]="search" (ngModelChange)="onSearchChange($event)" />
+        <button class="create-toggle" (click)="toggleCreate()">{{ (showCreatePanel ? 'VESSEL.CLOSE' : 'VESSEL.CREATE') | translate }}</button>
+      </div>
+    </div>
+
+    <div class="error-message" *ngIf="errorMessage">
+      <p>{{ errorMessage }}</p>
+      <button class="danger" (click)="load()">{{ 'COMMON.RETRY' | translate }}</button>
+      <small>{{ 'VESSEL.CHECK_CONSOLE' | translate }}</small>
+    </div>
+
+    <div class="loading" *ngIf="loading">{{ 'VESSEL.LOADING' | translate }}</div>
+
+    <div class="table-wrap" *ngIf="!loading && items.length">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" (click)="setSort('id')">
+              ID
+              <span class="sort-indicator" *ngIf="sortState.field === 'id'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('imoNumber')">
+              {{ 'VESSEL.IMO_NUMBER' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'imoNumber'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('name')">
+              {{ 'VESSEL.NAME' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'name'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('type')">
+              {{ 'VESSEL.TYPE' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'type'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('operator')">
+              {{ 'VESSEL.OPERATOR' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'operator'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th>{{ 'USER_MANAGEMENT.ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let it of items">
+            <td>{{it.id}}</td>
+            <td>{{it.imoNumber}}</td>
+            <td (click)="edit(it)">
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.name}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.name" (click)="$event.stopPropagation()" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.type}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.type" (click)="$event.stopPropagation()" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.operator}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.operator" (click)="$event.stopPropagation()" />
+            </td>
+            <td class="actions action-buttons">
+              <button
+                *ngIf="!editingModel || editingModel.id !== it.id"
+                class="edit-btn icon-btn"
+                (click)="$event.stopPropagation(); edit(it)"
+                [attr.aria-label]="'USER_MANAGEMENT.EDIT' | translate">
+                <img src="/edit.png" alt="" aria-hidden="true" class="icon-image" />
+              </button>
+              <button
+                *hasRole="'Admin'"
+                class="delete-btn icon-btn"
+                type="button"
+                (click)="$event.stopPropagation(); delete(it)"
+                [attr.aria-label]="'USER_MANAGEMENT.DELETE' | translate">
+                <img src="/trash.png" alt="" aria-hidden="true" />
+              </button>
+              <span *ngIf="editingModel && editingModel.id === it.id">
+                <button class="primary" (click)="$event.stopPropagation(); applyUpdate()">{{ 'COMMON.SAVE' | translate }}</button>
+                <button class="danger" (click)="$event.stopPropagation(); cancelEdit()">{{ 'COMMON.CANCEL' | translate }}</button>
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!loading && !items.length" class="empty">{{ 'VESSEL.NO_VESSELS' | translate }}</div>
+
+    <div class="pagination" *ngIf="total > pageSize">
+      <button class="ghost" (click)="prevPage()" [disabled]="page === 0">{{ 'VESSEL.PREV' | translate }}</button>
+      <span>{{ 'VESSEL.PAGE' | translate }} {{page + 1}} / {{ totalPages }}</span>
+      <button class="ghost" (click)="nextPage()" [disabled]="(page + 1) * pageSize >= total">{{ 'VESSEL.NEXT' | translate }}</button>
+    </div>
+  </div>
+
+  <!-- Inline create side panel -->
+  <aside *ngIf="showCreatePanel" class="vessel-side-panel">
+    <h3>{{ 'VESSEL.CREATE_TITLE' | translate }}</h3>
+    <form (ngSubmit)="create()" class="create-form">
+      <label>{{ 'VESSEL.IMO_NUMBER' | translate }}*</label>
+      <input [(ngModel)]="createModel.imoNumber" name="imoNumber" required
+             [class.invalid]="createSubmitted && (!createModel.imoNumber || createModel.imoNumber.trim() === '')" />
+      <div class="field-error" *ngIf="createSubmitted && (!createModel.imoNumber || createModel.imoNumber.trim() === '')">
+        {{ 'VESSEL.IMO_REQUIRED' | translate }}
+      </div>
+
+      <label>{{ 'VESSEL.NAME' | translate }}*</label>
+      <input [(ngModel)]="createModel.name" name="name" required
+             [class.invalid]="createSubmitted && (!createModel.name || createModel.name.trim() === '')" />
+      <div class="field-error" *ngIf="createSubmitted && (!createModel.name || createModel.name.trim() === '')">
+        {{ 'VESSEL.NAME_REQUIRED' | translate }}
+      </div>
+
+      <label>{{ 'VESSEL.TYPE' | translate }}*</label>
+      <input [(ngModel)]="createModel.type" name="type" required
+             [class.invalid]="createSubmitted && (!createModel.type || createModel.type.trim() === '')" />
+      <div class="field-error" *ngIf="createSubmitted && (!createModel.type || createModel.type.trim() === '')">
+        {{ 'VESSEL.TYPE_REQUIRED' | translate }}
+      </div>
+
+      <label>{{ 'VESSEL.OPERATOR' | translate }}*</label>
+      <input [(ngModel)]="createModel.operator" name="operator" required
+             [class.invalid]="createSubmitted && (!createModel.operator || createModel.operator.trim() === '')" />
+      <div class="field-error" *ngIf="createSubmitted && (!createModel.operator || createModel.operator.trim() === '')">
+        {{ 'VESSEL.OPERATOR_REQUIRED' | translate }}
+      </div>
+
+      <div class="form-actions">
+        <button class="primary" type="submit" [disabled]="createLoading">{{ 'VESSEL.CREATE' | translate }}</button>
+        <button class="ghost" type="button" (click)="createModel = { imoNumber: '', name: '', type: '', operator: '' }">{{ 'COMMON.CLEAR' | translate }}</button>
+      </div>
+
+      <div *ngIf="createError" class="error">{{createError}}</div>
+      <div *ngIf="createSuccess" class="success">{{createSuccess}}</div>
+    </form>
+  </aside>
+</div>

@@ -1,0 +1,57 @@
+﻿@startuml
+hide methods
+left to right direction
+title Domain Model - US2.2.13 - Qualifications (excerpt)
+
+package "Qualification Aggregate" <<aggregate root>> {
+    entity Qualification <<aggregate root>> {
+        + Id: QualificationId
+        + Code: QualificationCode
+        + Name: QualificationName
+        + Description: QualificationDescription
+        + CreatedAt: DateTime
+        + UpdatedAt: DateTime
+        --
+        + Qualification(id: QualificationId, code: QualificationCode, name: QualificationName, description: QualificationDescription)
+        + UpdateCode(code: QualificationCode)
+        + UpdateName(name: QualificationName)
+        + UpdateDescription(description: QualificationDescription)
+    }
+
+    class QualificationId <<value>>
+    class QualificationCode <<value>>
+    class QualificationName <<value>>
+    class QualificationDescription <<value>>
+    class QualificationCreatedAt <<value>>
+    class QualificationUpdatedAt <<value>>
+
+    Qualification "1" -down-> "1" QualificationId : has >
+    Qualification "1" -down-> "1" QualificationCode : has >
+    Qualification "1" -down-> "1" QualificationName : has >
+    Qualification "1" -down-> "1" QualificationDescription : has >
+    Qualification "1" -down-> "1" QualificationCreatedAt : has >
+    Qualification "1" -down-> "1" QualificationUpdatedAt : has >
+}
+
+package "Related Entities / Usage" {
+    class StaffMember <<entity>> {
+        + Id: StaffId
+        + Name: string
+        + Qualifications: List<QualificationId>
+    }
+
+    class Resource <<entity>> {
+        + Id: ResourceId
+        + Type: string
+        + RequiredQualifications: List<QualificationId>
+    }
+}
+
+' Associations
+StaffMember --> Qualification : assignedQualifications *
+Resource --> Qualification : requiredQualifications *
+
+note top: Each Qualification has a unique business code.
+note bottom: Qualifications must exist before being assigned to staff or resources.
+
+@enduml

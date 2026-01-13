@@ -1,0 +1,116 @@
+<div class="rep-page">
+  <div class="rep-list-panel">
+    <div class="header">
+      <h2>{{ 'REPRESENTATIVE.TITLE' | translate }}</h2>
+      <div class="controls">
+        <input [placeholder]="'REPRESENTATIVE.SEARCH' | translate" [(ngModel)]="search" (ngModelChange)="load()" />
+        <button class="create-toggle" (click)="toggleCreate()">{{ (showCreatePanel ? 'REPRESENTATIVE.CLOSE' : 'REPRESENTATIVE.NEW') | translate }}</button>
+      </div>
+    </div>
+
+    <div *ngIf="errorMessage" class="error">{{errorMessage}}</div>
+    <div *ngIf="loading" class="loading">{{ 'REPRESENTATIVE.LOADING' | translate }}</div>
+
+    <div class="table-wrap" *ngIf="!loading && items.length">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" (click)="setSort('id')">
+              {{ 'REPRESENTATIVE.ID' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'id'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('name')">
+              {{ 'REPRESENTATIVE.NAME' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'name'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('citizenId')">
+              {{ 'REPRESENTATIVE.CITIZEN_ID' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'citizenId'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('nationality')">
+              {{ 'REPRESENTATIVE.NATIONALITY' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'nationality'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('email')">
+              {{ 'REPRESENTATIVE.EMAIL' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'email'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('phone')">
+              {{ 'REPRESENTATIVE.PHONE' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'phone'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('organizationId')">
+              Org ID
+              <span class="sort-indicator" *ngIf="sortState.field === 'organizationId'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('isActive')">
+              Active
+              <span class="sort-indicator" *ngIf="sortState.field === 'isActive'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th>{{ 'REPRESENTATIVE.ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let it of items" [class.editing]="editingModel && editingModel.id === it.id">
+            <td>{{it.id}}</td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.name}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.name" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.citizenId}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.citizenId" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.nationality}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.nationality" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.email}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.email" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.phone}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" [(ngModel)]="editingModel.phone" />
+            </td>
+            <td>
+              <span *ngIf="!editingModel || editingModel.id !== it.id">{{it.organizationId}}</span>
+              <input *ngIf="editingModel && editingModel.id === it.id" type="number" [(ngModel)]="editingModel.organizationId" />
+            </td>
+            <td>
+              <span>{{ (editingModel && editingModel.id === it.id ? (editingModel.isActive ? 'Yes' : 'No') : (it.isActive ? 'Yes' : 'No')) }}</span>
+            </td>
+            <td class="actions action-buttons">
+              <button
+                *ngIf="!editingModel || editingModel.id !== it.id"
+                class="edit-btn icon-btn"
+                (click)="$event.stopPropagation(); edit(it)"
+                [attr.aria-label]="'REPRESENTATIVE.EDIT' | translate">
+                <img src="/edit.png" alt="" aria-hidden="true" class="icon-image" />
+              </button>
+              <button *ngIf="!editingModel || editingModel.id !== it.id" class="deactivate-btn" (click)="$event.stopPropagation(); deactivate(it)" [disabled]="deactivatingIds.has(it.id!) || !it.isActive">{{ 'USER_MANAGEMENT.DEACTIVATE' | translate }}</button>
+              <button
+                *hasRole="'Admin'"
+                class="delete-btn icon-btn"
+                type="button"
+                (click)="$event.stopPropagation(); delete(it)"
+                [attr.aria-label]="'QUALIFICATION.DELETE' | translate">
+                <img src="/trash.png" alt="" aria-hidden="true" />
+              </button>
+               <span *ngIf="editingModel && editingModel.id === it.id">
+                 <button class="btn-save" (click)="$event.stopPropagation(); applyUpdate()">{{ 'COMMON.SAVE' | translate }}</button>
+                 <button class="btn-cancel" (click)="$event.stopPropagation(); cancelEdit()">{{ 'COMMON.CANCEL' | translate }}</button>
+               </span>
+             </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!loading && !items.length" class="empty">{{ 'REPRESENTATIVE.NO_REPS' | translate }}</div>
+  </div>
+
+  <aside *ngIf="showCreatePanel" class="rep-side-panel">
+    <app-representative-form (saved)="onCreateSaved()"></app-representative-form>
+   </aside>
+</div>

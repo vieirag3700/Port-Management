@@ -1,0 +1,100 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+title Class Diagram (CD) - Creation of a Vessel Visit Execution (VVE) Record Upon Vessel Arrival (Level 3)
+
+package "Frontend (Angular)" {
+  class VesselVisitExecutionFormComponent <<component>> {
+    -loading: boolean
+    -error: string | null
+    +openCreate(vvnId?: number): void
+    +submitCreate(request: VVECreateRequest): void
+  }
+
+  class VesselVisitExecutionService <<service>> {
+    +getAll(filters?): Observable<VVEViewModel[]>
+    +getById(id: string): Observable<VVEViewModel>
+    +create(request: VVECreateRequest): Observable<VVEViewModel>
+  }
+
+  class VesselVisitNotificationService <<service>> {
+    +getByStatus(status: string): Observable<VesselVisitNotification[]>
+    +getById(id: number): Observable<VesselVisitNotification>
+  }
+
+  class VVEViewModel <<viewModel>> {
+    +vveId: string
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +actualArrival: Date
+    +status: string
+    +createdBy: string
+  }
+
+  class VVECreateRequest <<dto>> {
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +actualArrival: Date
+    +berth: string
+    +notes?: string
+  }
+
+  class VesselVisitNotification <<dto>> {
+    +id: number
+    +estimatedArrival: Date
+    +status: string
+  }
+
+  VesselVisitExecutionFormComponent --> VesselVisitExecutionService : uses
+  VesselVisitExecutionFormComponent --> VesselVisitNotificationService : uses
+  VesselVisitExecutionFormComponent ..> VVEViewModel : reads/writes
+}
+
+package "Backend API (oem-api NodeJS)" {
+  class VesselVisitExecutionController <<controller>> {
+    +getAll(req, res)
+    +getById(req, res)
+    +create(req, res)
+  }
+
+  class VesselVisitExecutionService <<service>> {
+    +listVves(filters): Promise<VVEDomainModel[]>
+    +getVve(id: string): Promise<VVEDomainModel | null>
+    +createVve(req, payload: VVECreatePayload): Promise<VVEDomainModel>
+  }
+
+  class VesselVisitExecutionRepository <<repository>> {
+    +findAll(): Promise<VVEDomainModel[]>
+    +findById(id: string): Promise<VVEDomainModel | null>
+    +findByVvnId(vvnId: number): Promise<VVEDomainModel | null>
+    +create(data: any): Promise<VVEDomainModel>
+  }
+
+  class VVEDomainModel <<entity>> {
+    +id: string
+    +vveId: string
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +actualArrival: Date
+    +status: string
+    +createdBy: string
+  }
+
+  class VVECreatePayload <<dto>> {
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +actualArrival: Date
+    +berth: string
+    +notes?: string
+  }
+
+  VesselVisitExecutionController --> VesselVisitExecutionService : uses
+  VesselVisitExecutionService --> VesselVisitExecutionRepository : uses
+  VesselVisitExecutionService ..> VVEDomainModel : returns
+}
+@enduml

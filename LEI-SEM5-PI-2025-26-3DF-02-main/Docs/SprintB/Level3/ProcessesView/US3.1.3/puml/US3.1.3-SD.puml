@@ -1,0 +1,148 @@
+puml
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Sequence Diagram (SD) - US3.1.3 - Show only the menus relevant to my permissions (Level 3)
+
+autonumber
+
+actor "System User" as User
+participant ":AppComponent" as App
+participant ":AuthService" as AuthSvc
+participant ":UserService" as UserSvc
+participant ":AuthorizationService" as AuthzSvc
+participant ":MenuService" as MenuSvc
+participant ":MenuBar" as MenuBar
+participant ":Router" as Router
+participant ":roleGuard" as RoleGuard
+participant ":authGuard" as AuthGuard
+participant ":UserManagementComponent" as Feature
+participant "Backend API\n:UserController" as Backend
+participant ":AccessDeniedComponent" as AccessDenied
+
+activate User
+
+User -> App : open SPA (user already authenticated)
+activate App
+note over App: ngOnInit() subscribes to AuthService.isAuthenticated$
+
+App -> AuthSvc : isAuthenticated()
+activate AuthSvc
+
+AuthSvc --> App : true
+deactivate AuthSvc
+
+App -> UserSvc : getCurrentUserRole()
+activate UserSvc
+
+UserSvc -> AuthSvc : getAccessToken()
+activate AuthSvc
+
+AuthSvc --> UserSvc : Bearer token
+deactivate AuthSvc
+
+UserSvc -> Backend : GET /api/user/role\nAuthorization: Bearer token
+activate Backend
+
+Backend --> UserSvc : 200 OK { userId, role, permissions }
+deactivate Backend
+
+UserSvc --> App : UserRole DTO
+deactivate UserSvc
+
+App -> AuthzSvc : setUserRole(role, permissions)
+activate AuthzSvc
+
+AuthzSvc -> AuthzSvc : userRoleSubject.next(user)
+AuthzSvc --> App : userRole$ emits user
+deactivate AuthzSvc
+
+App -> MenuSvc : buildMenu(permissions, role)
+activate MenuSvc
+
+MenuSvc -> MenuSvc : filterMenuByPermissions(allMenuItems, permissions, role)
+MenuSvc --> App : menuItems$ emits filtered items
+deactivate MenuSvc
+
+App -> MenuBar : setMenu(menuModel)
+activate MenuBar
+MenuBar -> MenuBar : render authorized menu
+deactivate MenuBar
+
+deactivate App
+
+... navigation attempt ...
+
+User -> Router : request /admin/users
+activate Router
+
+Router -> AuthGuard : canActivate(route, state)
+activate AuthGuard
+
+AuthGuard -> AuthSvc : isAuthenticated()
+activate AuthSvc
+
+AuthSvc --> AuthGuard : true (session valid)
+deactivate AuthSvc
+
+AuthGuard --> Router : true
+deactivate AuthGuard
+
+Router -> RoleGuard : canActivate(route, state)
+activate RoleGuard
+
+RoleGuard -> AuthzSvc : getUserRole()
+activate AuthzSvc
+
+AuthzSvc --> RoleGuard : { role, permissions, isActive }
+deactivate AuthzSvc
+
+alt permission granted
+    RoleGuard --> Router : true
+    deactivate RoleGuard
+
+    Router --> App : load UserManagementComponent
+    activate App
+
+    App -> Feature : instantiate component
+    activate Feature
+
+    Feature -> UserSvc : getAllUsers()
+    activate UserSvc
+
+    UserSvc -> Backend : GET /api/user\nAuthorization: Bearer token
+    activate Backend
+
+    Backend --> UserSvc : 200 OK [users]
+    deactivate Backend
+
+    UserSvc --> Feature : users[]
+    deactivate UserSvc
+
+    Feature -> Feature : render table
+    deactivate Feature
+    deactivate App
+
+else permission denied
+    RoleGuard -> Router : navigate(['/access-denied'], { attemptedUrl })
+    deactivate RoleGuard
+
+    Router -> Router : redirect to /access-denied
+
+    Router --> App : load AccessDeniedComponent
+    activate App
+
+    App -> AccessDenied : instantiate component
+    activate AccessDenied
+
+    AccessDenied --> App : view rendered
+    deactivate AccessDenied
+
+    App -> User : render Access Denied view
+    deactivate App
+end
+
+deactivate Router
+deactivate User
+@enduml

@@ -1,0 +1,162 @@
+/* You can add global styles to this file, and also import other style files */
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(circle at top, #4524f8, #13082e 80%);
+  color: #f7f7fb;
+}
+
+/* US 3.1.4: Custom styles for Material Snackbar notifications */
+.success-snackbar {
+  background-color: #4caf50 !important;
+  color: white !important;
+}
+
+.success-snackbar .mat-mdc-button {
+  color: white !important;
+}
+
+.error-snackbar {
+  background-color: #f44336 !important;
+  color: white !important;
+}
+
+.error-snackbar .mat-mdc-button {
+  color: white !important;
+}
+
+.warning-snackbar {
+  background-color: #ff9800 !important;
+  color: white !important;
+}
+
+.warning-snackbar .mat-mdc-button {
+  color: white !important;
+}
+
+.info-snackbar {
+  background-color: #2196f3 !important;
+  color: white !important;
+}
+
+.info-snackbar .mat-mdc-button {
+  color: white !important;
+}
+
+/* US 3.1.4: Garantir que texto seja sempre visível */
+.mat-mdc-snack-bar-container .mat-mdc-snack-bar-label,
+.mat-snack-bar-container .mat-simple-snackbar {
+  color: white !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+.mat-mdc-snack-bar-container .mat-mdc-button,
+.mat-snack-bar-container .mat-simple-snackbar-action {
+  color: white !important;
+  font-weight: 600 !important;
+}
+
+/* US 3.1.4: Animações para CustomToastService (fallback) */
+@keyframes slideInRight {
+  from {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+}
+
+/* US 3.1.4: Garantir que snackbar apareça sempre no topo */
+.mat-mdc-snack-bar-container,
+.mat-snack-bar-container {
+  z-index: 999999 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  display: flex !important;
+  position: fixed !important;
+  pointer-events: auto !important;
+}
+
+.mdc-snackbar,
+.mat-mdc-snackbar {
+  z-index: 999999 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  display: block !important;
+}
+
+.mat-mdc-snack-bar-container .mdc-snackbar__surface,
+.mat-snack-bar-container .mat-simple-snackbar {
+  min-width: 300px !important;
+  max-width: 568px !important;
+  background-color: inherit !important;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* Garantir que o overlay não esconda o snackbar */
+.cdk-overlay-container {
+  z-index: 999998 !important;
+  pointer-events: none !important;
+}
+
+.cdk-overlay-pane {
+  pointer-events: auto !important;
+}
+
+/* ================================================
+   CORREÇÃO GLOBAL: Resource Utilization Buttons
+   ================================================ */
+
+/* Força botões Material MDC a mostrar texto completo */
+.action-buttons button,
+.action-buttons .mdc-button,
+.action-buttons .mat-mdc-button,
+.action-buttons .mat-mdc-raised-button {
+  min-width: 180px !important;
+  height: 40px !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+/* Força o label interno do botão MDC */
+.action-buttons .mdc-button__label,
+.action-buttons .mat-mdc-button-touch-target,
+button[mat-raised-button] .mdc-button__label {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+/* Ícones dentro dos botões */
+.action-buttons mat-icon {
+  margin-right: 8px !important;
+  margin-left: 0 !important;
+}
+
+/* Sobrescrever qualquer padding/margin do ripple */
+.action-buttons .mat-mdc-button-persistent-ripple,
+.action-buttons .mat-ripple {
+  display: none !important;
+}
+
+

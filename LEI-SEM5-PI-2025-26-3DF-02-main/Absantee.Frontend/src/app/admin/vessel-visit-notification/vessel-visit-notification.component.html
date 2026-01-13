@@ -1,0 +1,173 @@
+<div class="vvn-page" [class.has-side]="showCreate">
+  <div class="vvn-list-panel">
+    <div class="header">
+      <h2>{{ 'VESSEL_VISIT.TITLE' | translate }}</h2>
+      <div class="controls">
+        <input
+          [placeholder]="'VESSEL_VISIT.SEARCH' | translate"
+          [(ngModel)]="searchText"
+          (input)="applySearch()"
+        />
+        <button
+          class="create-toggle"
+          *ngIf="canCreate"
+          type="button"
+          (click)="toggleCreate()"
+        >
+          {{ (showCreate ? 'COMMON.CLOSE' : 'VESSEL_VISIT.NEW') | translate }}
+        </button>
+      </div>
+    </div>
+
+    <div class="filters-row">
+      <div class="filter-item">
+        <label>{{ 'VESSEL_VISIT.STATUS' | translate }}</label>
+        <select [(ngModel)]="filterStatus">
+          <option value="all">{{ 'VESSEL_VISIT.ALL' | translate }}</option>
+          <option *ngFor="let st of statusOptions" [value]="st">{{ st }}</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label>{{ 'VESSEL_VISIT.VESSEL_ID' | translate }}</label>
+        <input type="number" [(ngModel)]="filterVesselId" />
+      </div>
+      <div class="filter-item">
+        <label>{{ 'VESSEL_VISIT.REPRESENTATIVE_ID' | translate }}</label>
+        <input type="number" [(ngModel)]="filterRepresentativeId" />
+      </div>
+      <div class="filter-item">
+        <label>{{ 'VESSEL_VISIT.ORGANIZATION_ID' | translate }}</label>
+        <input type="number" [(ngModel)]="filterOrganizationId" />
+      </div>
+      <div class="filter-actions">
+        <button
+          class="ghost"
+          type="button"
+          (click)="filterStatus='all'; filterVesselId=null; filterRepresentativeId=null; filterOrganizationId=null; searchText=''; loadNotifications();"
+        >
+          {{ 'VESSEL_VISIT.CLEAR' | translate }}
+        </button>
+        <button class="primary" type="button" (click)="loadNotifications()">
+          {{ 'VESSEL_VISIT.APPLY' | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Note: per-row inline moderation inputs are shown when initiating approve/reject -->
+    <div class="error" *ngIf="errorMessage">
+      <p>{{ errorMessage }}</p>
+    </div>
+
+    <div class="loading" *ngIf="loading">{{ 'VESSEL_VISIT.LOADING' | translate }}</div>
+
+    <div class="table-wrap" *ngIf="!loading && filteredNotifications.length">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" (click)="setSort('id')">
+              {{ 'VESSEL_VISIT.ID' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'id'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('vesselName')">
+              {{ 'VESSEL_VISIT.VESSEL' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'vesselName'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('vesselId')">
+              {{ 'VESSEL_VISIT.IMO' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'vesselId'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('representativeId')">
+              {{ 'VESSEL_VISIT.REPRESENTATIVE' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'representativeId'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('estimatedArrival')">
+              {{ 'VESSEL_VISIT.ARRIVAL_DATE' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'estimatedArrival'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('estimatedDeparture')">
+              {{ 'VESSEL_VISIT.DEPARTURE_DATE' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'estimatedDeparture'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th class="sortable" (click)="setSort('status')">
+              {{ 'VESSEL_VISIT.STATUS' | translate }}
+              <span class="sort-indicator" *ngIf="sortState.field === 'status'">{{ sortState.direction === 'asc' ? '▲' : '▼' }}</span>
+            </th>
+            <th>{{ 'VESSEL_VISIT.ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let n of filteredNotifications">
+            <td>{{ n.id }}</td>
+            <td>{{ n.vesselName || n.vesselId }}</td>
+            <td>{{ n.vesselId }}</td>
+            <td>{{ n.representativeId }}</td>
+            <td>{{ n.estimatedArrival | date: 'short' }}</td>
+            <td>{{ n.estimatedDeparture | date: 'short' }}</td>
+            <td><span class="status-pill" [ngClass]="(n.status || '').toLowerCase()">{{ n.status }}</span></td>
+            <td class="actions">
+              <div class="action-buttons">
+                <button
+                  *ngIf="canEdit(n)"
+                  type="button"
+                  class="edit-btn icon-btn"
+                  (click)="goEdit(n.id)"
+                  [attr.aria-label]="'VESSEL_VISIT.EDIT' | translate">
+                  <img src="/edit.png" alt="" aria-hidden="true" class="icon-image" />
+                </button>
+                <!-- Delete button now has inline confirm/cancel controls -->
+                <ng-container *ngIf="pendingDeleteId === n.id">
+                  <button type="button" class="danger" (click)="confirmDelete(n)">{{ 'COMMON.CONFIRM' | translate }}</button>
+                  <button type="button" class="ghost" (click)="cancelDelete()">{{ 'COMMON.CANCEL' | translate }}</button>
+                </ng-container>
+                <div *ngIf="pendingDeleteId === n.id" class="delete-warning">
+                  {{ 'VESSEL_VISIT.DELETE_WARNING' | translate }}
+                </div>
+                <ng-container *ngIf="pendingDeleteId !== n.id">
+                  <button *ngIf="canDelete" type="button" class="ghost" (click)="deleteNotification(n)">{{ 'VESSEL_VISIT.DELETE' | translate }}</button>
+                </ng-container>
+              </div>
+              <button *ngIf="canSubmit(n)" type="button" class="ghost" (click)="doAction('submit', n)">
+                {{ 'VESSEL_VISIT.SUBMIT' | translate }}
+              </button>
+              <button *ngIf="canWithdraw(n)" type="button" class="ghost" (click)="doAction('withdraw', n)">
+                {{ 'VESSEL_VISIT.WITHDRAW' | translate }}
+              </button>
+              <button *ngIf="canResume(n)" type="button" class="ghost" (click)="doAction('resume', n)">
+                {{ 'VESSEL_VISIT.RESUME' | translate }}
+              </button>
+              <!-- If this row has a pending action, show inline confirm form -->
+              <div *ngIf="pendingActionId === n.id" class="pending-action">
+                <label style="margin-right:6px">{{ 'VESSEL_VISIT.OFFICER_ID' | translate }}</label>
+                <input type="number" [(ngModel)]="pendingOfficerId" style="width:100px; margin-right:8px" />
+                <ng-container *ngIf="pendingActionType === 'reject'">
+                  <label style="margin-right:6px">{{ 'VESSEL_VISIT.REJECTION_REASON' | translate }}</label>
+                  <input type="text" [(ngModel)]="pendingReason" style="width:220px; margin-right:8px" />
+                </ng-container>
+                <button type="button" class="primary" (click)="confirmPendingAction(n)">{{ 'VESSEL_VISIT.CONFIRM' | translate }}</button>
+                <button type="button" class="ghost" (click)="cancelPendingAction()">{{ 'VESSEL_VISIT.CANCEL' | translate }}</button>
+              </div>
+              <div *ngIf="pendingActionId !== n.id">
+                <button *ngIf="canModerate(n)" type="button" class="primary" (click)="startPendingAction('approve', n)">
+                  {{ 'VESSEL_VISIT.APPROVE' | translate }}
+                </button>
+                <button *ngIf="canModerate(n)" type="button" class="danger" (click)="startPendingAction('reject', n)">
+                  {{ 'VESSEL_VISIT.REJECT' | translate }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!loading && !filteredNotifications.length" class="empty">
+      {{ 'VESSEL_VISIT.NO_NOTIFICATIONS' | translate }}
+    </div>
+
+    <p *ngIf="actionError" class="inline-error">{{ actionError }}</p>
+  </div>
+
+  <aside *ngIf="showCreate" class="vvn-side-panel">
+    <app-vessel-visit-notification-form (saved)="onCreateSaved()" (cancelled)="toggleCreate()"></app-vessel-visit-notification-form>
+  </aside>
+</div>

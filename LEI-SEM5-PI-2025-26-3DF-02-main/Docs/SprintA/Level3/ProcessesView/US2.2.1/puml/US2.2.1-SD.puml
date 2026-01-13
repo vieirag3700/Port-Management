@@ -1,0 +1,146 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US2.2.1 - Create and update vessel types
+
+autonumber
+
+actor "Port Authority Officer" as PAO
+participant "WebApiClient" as WAC
+participant "Application " as App
+participant "Domain" as Domain
+participant "DataModel" as Data
+database "SQLite Database" as DB
+
+activate PAO
+
+PAO -> WAC : asks to create/update vessel type
+
+activate WAC
+
+WAC --> PAO : requests to choose an option (create or update a vessel type)
+deactivate WAC
+
+PAO -> WAC : choose the option
+
+alt if user choose create
+
+    activate WAC
+
+    WAC --> PAO : requests vessel type attributes (name, description, capacity, maxRows, maxWACys, maxTiers, ...)
+    deactivate WAC
+
+    PAO -> WAC : provides the requested data
+    
+        activate WAC
+        WAC -> App : regist Vessel Type
+        
+        activate App
+        App -> Domain : create VesselType domain entity
+        
+        activate Domain
+        Domain -> Domain : validate data
+      
+        Domain --> App : VesselType
+        deactivate Domain
+
+        App -> Domain : persist new VesselType
+        
+        activate Domain
+        Domain -> Data : insert VesselType
+        
+        activate Data
+        Data -> DB : INSERT INTO VesselType(...)
+        
+        activate DB
+        DB --> Data : notification of the registration
+        deactivate DB
+        
+        Data --> Domain : notification of the registration
+        deactivate Data
+        
+        Domain --> App : notification of the registration
+        deactivate Domain
+
+        App --> WAC : notification of the registration
+        deactivate App
+        deactivate WAC
+
+else if user choose update
+
+    WAC --> PAO : requests the id of the vessel type to update
+
+    PAO -> WAC : provides the requested data
+    
+    activate WAC
+    
+    WAC -> WAC : validate data
+    
+    WAC -> App : check if the id is valid
+    activate App
+    
+    App -> Domain : get Vessel Type by id
+    activate Domain
+        
+    Domain -> Data : select Vessel Type by id
+    activate Data
+    
+    Data -> DB : SELECT * FROM VesselType WHERE id=...
+    activate DB
+    
+    DB --> Data : VesselType
+    deactivate DB
+    
+    Data --> Domain : VesselType
+    deactivate Data
+    
+    Domain --> App : VesselType
+    deactivate Domain
+    
+    App --> WAC : VesselType
+    deactivate App
+            
+    WAC --> PAO : requests new vessel type attributes (name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    deactivate WAC
+
+    PAO -> WAC : provides the requested data
+    
+    activate WAC
+            
+        WAC -> App : update Vessel Type
+        activate App
+        
+        App -> Domain : get Vessel Type by id
+        activate Domain
+        
+        Domain -> Domain : validate data
+        
+        Domain -> Data : update VesselType
+        activate Data
+        
+        Data -> DB : UPDATE VesselType SET ... WHERE id=...
+        activate DB
+        
+        DB --> Data : notification of the update
+        deactivate DB
+        
+        Data --> Domain : notification of the update
+        deactivate Data
+        
+        Domain --> App : notification of the update
+        deactivate Domain
+        
+        App --> WAC : notification of the update
+        deactivate App
+        
+end
+
+    WAC --> PAO : displays operation success
+    deactivate WAC
+
+    deactivate WAC
+
+deactivate PAO
+@enduml

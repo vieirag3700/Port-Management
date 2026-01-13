@@ -1,0 +1,373 @@
+<div class="scheduling-container">
+  <h2>Daily Vessel Scheduling</h2>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="form-group">
+      <label for="targetDate">Target Date:</label>
+      <input
+        type="date"
+        id="targetDate"
+        formControlName="targetDate"
+        required
+        class="date-input">
+    </div>
+
+    <div class="form-group">
+      <label for="timeLimitSeconds">Computation Time Limit (seconds, optional):</label>
+      <input
+        type="number"
+        id="timeLimitSeconds"
+        formControlName="timeLimitSeconds"
+        min="0"
+        placeholder="e.g., 5 for fast response"
+        class="date-input">
+      <small class="helper-text">Auto mode treats very small time limits (&lt;=5s) as time-constrained.</small>
+    </div>
+
+    <div class="form-group">
+      <label>Scheduling Algorithm:</label>
+      <div class="algorithm-selector">
+        <div *ngFor="let algo of algorithms" class="algorithm-option">
+          <input
+            type="radio"
+            [id]="'algo-' + algo.value"
+            [value]="algo.value"
+            formControlName="algorithm">
+          <label [for]="'algo-' + algo.value" class="algorithm-label">
+            <div class="algorithm-info">
+              <strong>{{ algo.label }}</strong>
+              <p class="algorithm-description">{{ algo.description }}</p>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div *ngIf="selectedAlgorithm" class="algorithm-help">
+        <p class="info-text">
+          <strong>When to use {{ selectedAlgorithm.label }}:</strong>
+        </p>
+        <ul class="help-list">
+          <ng-container *ngIf="selectedAlgorithm.value === 'auto'">
+            <li>Default mode: system picks for you</li>
+            <li>Optimal for small instances (score &lt;= 80 ≈ up to ~8 vessels with few ops)</li>
+            <li>Greedy for medium instances (score &lt;= 180)</li>
+            <li>Genetic for large or time-constrained (time limit &lt;= 5s)</li>
+          </ng-container>
+          <ng-container *ngIf="selectedAlgorithm.value === 'optimal'">
+            <li>Small to medium problem size (&lt; 20 vessels)</li>
+            <li>Solution quality is critical</li>
+            <li>Computation time is not a constraint</li>
+            <li>Minimizing delays is top priority</li>
+          </ng-container>
+          <ng-container *ngIf="selectedAlgorithm.value === 'greedy'">
+            <li>Large problem size (&gt; 20 vessels)</li>
+            <li>Quick response time needed</li>
+            <li>Good (not perfect) solution acceptable</li>
+            <li>Real-time decision support required</li>
+          </ng-container>
+          <ng-container *ngIf="selectedAlgorithm.value === 'multi-crane'">
+            <li>Vessels with tight departure deadlines</li>
+            <li>Need to minimize departure delays</li>
+            <li>Multiple cranes are available</li>
+            <li>Want automatic optimization (single vs multi-crane)</li>
+            <li>Need detailed comparison metrics</li>
+          </ng-container>
+          <ng-container *ngIf="selectedAlgorithm.value === 'genetic'">
+            <li>Heuristic solution with tunable performance</li>
+            <li>Use smaller population/gerações for speed</li>
+            <li>Multi mode allows multi-crane resource usage</li>
+          </ng-container>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ga-params" *ngIf="form.value.algorithm === 'genetic'">
+      <h4>Genetic Algorithm Parameters</h4>
+      <div class="ga-grid">
+        <label>
+          Population
+          <input type="number" formControlName="populationSize" min="5" placeholder="e.g. 50" required />
+        </label>
+        <label>
+          Generations
+          <input type="number" formControlName="generations" min="1" placeholder="e.g. 80" required />
+        </label>
+        <label>
+          Mutation Rate
+          <input type="number" step="0.01" min="0" max="1" formControlName="mutationRate" placeholder="e.g. 0.1" required />
+        </label>
+        <label>
+          Crossover Rate
+          <input type="number" step="0.01" min="0" max="1" formControlName="crossoverRate" placeholder="e.g. 0.8" required />
+        </label>
+        <label>
+          Time Budget (sec)
+          <input type="number" formControlName="timeBudgetSeconds" min="0" placeholder="e.g. 3" />
+        </label>
+        <label>
+          Mode
+          <select formControlName="mode">
+            <option value="single">Single Crane</option>
+            <option value="multi">Multi-Crane</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" [disabled]="loading || form.invalid" class="btn-primary">
+        {{ loading ? 'Computing...' : 'Compute Schedule' }}
+      </button>
+      <button type="button" (click)="onRebalance()" [disabled]="loading || form.get('targetDate')?.invalid" class="btn-secondary">
+        {{ loading ? 'Rebalancing...' : 'Rebalance Schedule' }}
+      </button>
+    </div>
+  </form>
+
+  <div *ngIf="error" class="error-message">
+    <p>{{ error }}</p>
+  </div>
+
+  <div *ngIf="confirmSuccess" class="success-message">
+    <p>Rebalance confirmed successfully!</p>
+  </div>
+
+  <div *ngIf="result && !loading">
+    <h3>Scheduling Results</h3>
+
+    <div *ngIf="result.selectionReason" class="selection-banner">
+      <div><strong>Selected:</strong> {{ result.algorithm || 'auto' }}</div>
+      <div class="selection-reason">{{ result.selectionReason }}</div>
+      <div *ngIf="result.selectionMetrics" class="selection-metrics">
+        Scale: {{ result.selectionMetrics.scale || 'n/a' }} |
+        Score: {{ result.selectionMetrics.score | number:'1.0-0' }} |
+        Time limit: {{ result.selectionMetrics.timeLimitSeconds || 0 }}s
+      </div>
+    </div>
+
+    <div class="summary">
+      <div *ngIf="result.algorithm === 'genetic' && result.metrics?.singleCrane" class="ga-summary-title">
+        Genetic {{ result.strategyUsed === 'multi_crane' ? 'Multi-Crane' : 'Single-Crane' }} Metrics
+      </div>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="summary-label">Status:</span>
+          <span class="summary-value" [class.status-success]="result.status === 'Success'"
+                [class.status-warning]="result.status === 'Warning'"
+                [class.status-failed]="result.status === 'Failed'">
+            {{ result.status }}
+          </span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Algorithm:</span>
+          <span class="summary-value">{{ result.algorithm || 'N/A' }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Total Delay:</span>
+          <span class="summary-value" [class.has-delay]="result.totalDelayMinutes > 0">
+            {{ result.totalDelayMinutes | number:'1.0-0' }} minutes
+          </span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Computation Time:</span>
+          <span class="summary-value computation-time">
+            {{ result.computationTimeSeconds ? (result.computationTimeSeconds | number:'1.4-4') + ' seconds' : 'N/A' }}
+          </span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Feasible:</span>
+          <span class="summary-value" [class.feasible-yes]="result.isFeasible"
+                [class.feasible-no]="!result.isFeasible">
+            {{ result.isFeasible ? 'Yes' : 'No' }}
+          </span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Tasks Scheduled:</span>
+          <span class="summary-value">{{ result.schedule.length }}</span>
+        </div>
+        <div *ngIf="result.algorithm === 'genetic' && result.metrics?.singleCrane" class="summary-item">
+          <span class="summary-label">Crane Time:</span>
+          <span class="summary-value">
+            {{ ((result.metrics?.singleCrane?.craneHours ?? 0) * 60) | number:'1.0-0' }} minutes
+          </span>
+        </div>
+        <div *ngIf="result.strategyUsed" class="summary-item">
+          <span class="summary-label">Strategy Used:</span>
+          <span class="summary-value strategy-badge"
+                [class.single-crane]="result.strategyUsed === 'single_crane'"
+                [class.multi-crane]="result.strategyUsed === 'multi_crane'">
+            {{ result.strategyUsed === 'single_crane' ? 'Single Crane' : 'Multi-Crane' }}
+          </span>
+        </div>
+        <div *ngIf="result.multiCraneNeeded !== undefined" class="summary-item">
+          <span class="summary-label">Multi-Crane Needed:</span>
+          <span class="summary-value" [class.needed-yes]="result.multiCraneNeeded"
+                [class.needed-no]="!result.multiCraneNeeded">
+            {{ result.multiCraneNeeded ? 'Yes' : 'No' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-Crane Metrics Comparison (US 3.4.5) for non-genetic algorithms -->
+    <div *ngIf="result.metrics && result.algorithm !== 'genetic'" class="metrics-comparison">
+      <h4>Strategy Comparison Metrics</h4>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <h5>Single-Crane Strategy</h5>
+          <div class="metric-item">
+            <span>Total Delay:</span>
+            <span>{{ result.metrics.singleCrane?.totalDelayMinutes | number:'1.0-0' }} min</span>
+          </div>
+          <div class="metric-item">
+            <span>Crane Hours:</span>
+            <span>{{ result.metrics.singleCrane?.craneHours | number:'1.2-2' }} hrs</span>
+          </div>
+          <div class="metric-item">
+            <span>Multi-Crane Ops:</span>
+            <span>{{ result.metrics.singleCrane?.multiCraneOperations || 0 }}</span>
+          </div>
+          <div class="metric-item">
+            <span>Computation:</span>
+            <span>{{ result.metrics.singleCrane?.computationTimeSeconds | number:'1.4-4' }} sec</span>
+          </div>
+        </div>
+
+        <div class="metric-card" *ngIf="result.metrics.multiCrane">
+          <h5>Multi-Crane Strategy</h5>
+          <div class="metric-item">
+            <span>Total Delay:</span>
+            <span>{{ result.metrics.multiCrane.totalDelayMinutes | number:'1.0-0' }} min</span>
+          </div>
+          <div class="metric-item">
+            <span>Crane Hours:</span>
+            <span>{{ result.metrics.multiCrane.craneHours | number:'1.2-2' }} hrs</span>
+          </div>
+          <div class="metric-item">
+            <span>Multi-Crane Ops:</span>
+            <span>{{ result.metrics.multiCrane.multiCraneOperations || 0 }}</span>
+          </div>
+          <div class="metric-item">
+            <span>Computation:</span>
+            <span>{{ result.metrics.multiCrane.computationTimeSeconds | number:'1.4-4' }} sec</span>
+          </div>
+        </div>
+
+        <div class="metric-card comparison-card" *ngIf="result.metrics.comparison">
+          <h5>Improvement Analysis</h5>
+          <div class="metric-item" [class.improvement]="result.metrics.comparison.delayReductionMinutes > 0">
+            <span>Delay Reduction:</span>
+            <span>{{ result.metrics.comparison.delayReductionMinutes | number:'1.0-0' }} min
+              ({{ result.metrics.comparison.delayReductionPercent | number:'1.1-1' }}%)</span>
+          </div>
+          <div class="metric-item" [class.cost-increase]="result.metrics.comparison.craneHoursIncrease > 0">
+            <span>Crane Hours Increase:</span>
+            <span>{{ result.metrics.comparison.craneHoursIncrease | number:'1.2-2' }} hrs</span>
+          </div>
+          <div class="metric-item">
+            <span>Chosen Strategy:</span>
+            <span class="strategy-chosen">{{ result.metrics.comparison.strategyChosen }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="result.warnings && result.warnings.length > 0" class="warnings">
+      <h4>⚠️ Warnings:</h4>
+      <ul>
+        <li *ngFor="let warning of result.warnings">{{ warning }}</li>
+      </ul>
+    </div>
+
+    <!-- Rebalancing Comparison -->
+    <div *ngIf="result.originalSchedule && result.originalSchedule.length > 0" class="rebalancing-comparison">
+      <h4>Rebalancing Analysis</h4>
+
+      <div class="comparison-summary">
+        <p><strong>Total Delay:</strong> {{ result.totalDelayMinutes | number:'1.0-0' }} min</p>
+      </div>
+
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <th>Vessel</th>
+            <th>Initial Dock</th>
+            <th>Proposed Dock</th>
+            <th>Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of getRebalancingComparison()">
+            <td>{{ item.vesselName }}</td>
+            <td>{{ item.initialDock > 0 ? 'Dock ' + item.initialDock : 'Unassigned' }}</td>
+            <td>Dock {{ item.proposedDock }}</td>
+            <td>
+              <span *ngIf="item.initialDock !== item.proposedDock" class="changed-badge">CHANGED</span>
+              <span *ngIf="item.initialDock === item.proposedDock" class="unchanged-badge">UNCHANGED</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="rebalance-actions">
+        <button type="button" (click)="onConfirmRebalance()" [disabled]="confirming" class="btn-success">
+          {{ confirming ? 'Confirming...' : 'Approve Rebalance' }}
+        </button>
+        <button type="button" (click)="onCancelRebalance()" [disabled]="confirming" class="btn-danger">
+          Disapprove
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="result.schedule && result.schedule.length > 0">
+      <h4>Schedule Details:</h4>
+      <table class="schedule-table">
+        <thead>
+        <tr>
+          <th>Task ID</th>
+          <th>Vessel</th>
+          <th>Dock</th>
+          <th>Crane</th>
+          <th>Staff</th>
+          <th>Storage Area</th>
+          <th>Start Time</th>
+          <th>End Time</th>
+          <th>Operation</th>
+          <th>Cranes Used</th>
+          <th>Delay (min)</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let task of result.schedule" [class.multi-crane-row]="task.isMultiCrane">
+          <td>{{ task.taskId }}</td>
+          <td>{{ task.vesselName || 'Vessel ' + task.vesselId }}</td>
+          <td>Dock {{ task.dockId }}</td>
+          <td>Crane {{ task.craneId }}</td>
+          <td>Staff {{ task.staffId }}</td>
+          <td>Area {{ task.storageAreaId }}</td>
+          <td>{{ task.startTime | date:'short' }}</td>
+          <td>{{ task.endTime | date:'short' }}</td>
+          <td><span class="operation-badge" [class.operation-loading]="task.operationType === 'loading'"
+                    [class.operation-unloading]="task.operationType === 'unloading'">
+            {{ task.operationType }}
+          </span></td>
+          <td>
+            <span *ngIf="task.numCranesUsed"
+                  class="crane-count-badge"
+                  [class.multi-crane-badge]="task.numCranesUsed > 1">
+              {{ task.numCranesUsed }}
+            </span>
+            <span *ngIf="!task.numCranesUsed">1</span>
+          </td>
+          <td [class.has-delay]="task.delayMinutes > 0">
+            {{ task.delayMinutes | number:'1.0-0' }}
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!result.schedule || result.schedule.length === 0">
+      <p class="no-data">{{ result.message || 'No operations scheduled for this date.' }}</p>
+    </div>
+  </div>
+</div>

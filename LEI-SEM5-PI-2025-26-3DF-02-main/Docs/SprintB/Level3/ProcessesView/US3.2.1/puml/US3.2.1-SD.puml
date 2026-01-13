@@ -1,0 +1,131 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US3.2.1 - Authenticate using the external IAM provider (Level 3)
+
+autonumber
+
+actor "System User" as User
+participant ":AppComponent" as App
+participant "authGuard:\nCanActivateFn" as Guard
+participant "AuthService\n(OAuth2/OIDC)" as AuthSvc
+participant ":Router" as Router
+participant "AuthInterceptor" as Interceptor
+participant "Backend API" as API
+participant "JwtBearer\nMiddleware" as Middleware
+participant "Keycloak\n(IAM Provider)" as Keycloak
+
+activate User
+
+User -> Router : navigate(/protected)
+activate Router
+
+Router -> Guard : canActivate(route)
+activate Guard
+
+Guard -> AuthSvc : isAuthenticated()
+activate AuthSvc
+
+AuthSvc --> Guard : false
+deactivate AuthSvc
+
+Guard --> Router : return UrlTree(/login)
+deactivate Guard
+
+Router --> User : redirect to Keycloak login page
+deactivate Router
+
+User -> Keycloak : GET /protocol/openid-connect/auth
+activate Keycloak
+
+Keycloak --> User : show login form
+deactivate Keycloak
+
+User -> Keycloak : submit credentials
+activate Keycloak
+Keycloak -> Keycloak : validate credentials
+Keycloak --> User : redirect to SPA callback (?code=XYZ)
+deactivate Keycloak
+
+User -> App : load /callback?code=XYZ
+activate App
+
+App -> AuthSvc : processAuthorizationCode()
+activate AuthSvc
+
+AuthSvc -> Keycloak : POST /token (code + code_verifier)
+activate Keycloak
+Keycloak -> Keycloak : validate code and issue tokens
+Keycloak --> AuthSvc : access_token, id_token, refresh_token
+deactivate Keycloak
+
+AuthSvc -> AuthSvc : store tokens and schedule silent refresh
+AuthSvc --> App : login success
+deactivate AuthSvc
+
+App -> Router : navigate to originalUrl
+deactivate App
+
+... protected request ...
+
+User -> App : triggers API call
+activate App
+
+App -> Interceptor : outgoing HttpClient request
+activate Interceptor
+
+Interceptor -> AuthSvc : getAccessToken()
+activate AuthSvc
+
+AuthSvc --> Interceptor : Bearer token
+deactivate AuthSvc
+
+Interceptor -> API : GET /api/resource + Authorization: Bearer token
+activate API
+
+API -> Middleware : validate JWT
+activate Middleware
+
+Middleware -> Keycloak : fetch JWKS (if needed)
+activate Keycloak
+
+Keycloak --> Middleware : public keys (JWKS)
+deactivate Keycloak
+
+Middleware -> Middleware : validate signature and claims
+Middleware --> API : valid token
+deactivate Middleware
+
+API --> Interceptor : 200 OK + data
+deactivate API
+
+Interceptor --> App : response
+deactivate Interceptor
+
+App --> User : show protected content
+deactivate App
+
+... logout ...
+
+User -> App : logout()
+activate App
+
+App -> AuthSvc : logout()
+activate AuthSvc
+
+AuthSvc -> Keycloak : /protocol/openid-connect/logout
+activate Keycloak
+Keycloak -> Keycloak : terminate session
+Keycloak --> User : redirect to SPA logout callback
+deactivate Keycloak
+
+AuthSvc -> AuthSvc : clear token storage
+deactivate AuthSvc
+
+App --> User : show logged-out view
+deactivate App
+deactivate User
+
+@enduml

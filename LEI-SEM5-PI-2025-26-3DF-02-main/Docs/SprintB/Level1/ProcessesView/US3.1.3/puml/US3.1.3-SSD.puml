@@ -1,0 +1,33 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+title System Sequence Diagram (SSD) - US3.1.3 - Show only the menus relevant to my permissions (Level 1)
+
+autonumber
+
+actor "System User" as User
+participant ":System" as System
+
+activate User
+
+User -> System : open SPA (user already authenticated)
+activate System
+    System -> System : fetch cached session and access token
+    System -> System : load user role and permissions
+    System -> System : build menu model (allowed options only)
+    System --> User : render SPA menus with authorized entries
+deactivate System
+
+User -> System : attempt navigation (click menu or enter URL)
+activate System
+    System -> System : verify authorization for requested feature
+    alt permission granted
+        System --> User : show requested page/feature
+    else insufficient permissions
+        System --> User : show Access Denied or redirect to safe page
+    end
+deactivate System
+
+deactivate User
+@enduml

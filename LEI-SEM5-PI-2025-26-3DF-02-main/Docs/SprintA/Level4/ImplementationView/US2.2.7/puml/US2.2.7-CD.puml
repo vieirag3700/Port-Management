@@ -1,0 +1,321 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+skinparam classAttributeIconSize 0
+
+title Class Diagram (CD) - US2.2.7 - Visit Notification - Level 4
+
+package "Domain.Model.VisitNotification" {
+  class VisitNotification {
+    +VisitId Id
+    +VisitReference Reference
+    +VisitStatus Status
+    +Visitor Visitor
+    +VisitSlot Slot
+    +NotificationPreference Preference
+    +AuditInfo Audit
+    +RowVersion byte[]
+    +Schedule(request : ScheduleRequest) : void
+    +Approve(officerId : int) : void
+    +Cancel(reason : string) : void
+    +Validate() : void
+    +Apply(event : DomainEvent) : void
+  }
+
+  class VisitId {
+    +Guid Value
+    +VisitId(Guid value)
+  }
+  class VisitReference {
+    +string Value
+    +VisitReference(string value)
+  }
+  class VisitStatus {
+    +string Value
+    +VisitStatus(string value)
+  }
+  class Visitor {
+    +VisitorId Id
+    +FullName Name
+    +Contact ContactInfo
+  }
+  class VisitorId {
+    +Guid Value
+    +VisitorId(Guid value)
+  }
+  class FullName {
+    +string Value
+    +FullName(string value)
+  }
+  class Contact {
+    +string Email
+    +string Phone
+    +Contact(string email, string phone)
+  }
+  class VisitSlot {
+    +DateTime Start
+    +DateTime End
+    +VisitSlot(DateTime s, DateTime e)
+  }
+  class NotificationPreference {
+    +bool Email
+    +bool Sms
+    +NotificationPreference(bool email, bool sms)
+  }
+  class AuditInfo {
+    +string CreatedBy
+    +DateTime CreatedAt
+    +string? UpdatedBy
+    +DateTime? UpdatedAt
+    +AuditInfo(string createdBy, DateTime createdAt)
+  }
+
+  abstract class DomainEvent {
+    +OccurredOn DateTime
+  }
+  class VisitScheduled {
+    +VisitId Id
+    +VisitReference Reference
+    +Visitor Visitor
+    +VisitSlot Slot
+  }
+  class VisitApproved {
+    +VisitId Id
+    +int OfficerId
+  }
+  class VisitCancelled {
+    +VisitId Id
+    +string Reason
+  }
+  class NotificationSent {
+    +VisitId Id
+    +string Channel
+    +DateTime SentAt
+  }
+
+  class DomainValidationException {
+    +string Message
+  }
+  class VisitSpecification {
+    +IsSatisfiedBy(v : VisitNotification) : bool
+  }
+
+  VisitNotification "1" o-- "1" VisitId
+  VisitNotification "1" o-- "1" VisitReference
+  VisitNotification "1" o-- "1" VisitStatus
+  VisitNotification "1" o-- "1" Visitor
+  Visitor "1" o-- "1" VisitorId
+  Visitor "1" o-- "1" FullName
+  Visitor "1" o-- "1" Contact
+  VisitNotification "1" o-- "1" VisitSlot
+  VisitNotification "1" o-- "1" NotificationPreference
+  VisitNotification "1" o-- "1" AuditInfo
+
+  VisitNotification ..> DomainEvent : raises
+  VisitNotification ..> DomainValidationException : throws
+  VisitNotification ..> VisitSpecification : uses
+
+  VisitScheduled --|> DomainEvent
+  VisitApproved --|> DomainEvent
+  VisitCancelled --|> DomainEvent
+  NotificationSent --|> DomainEvent
+}
+
+package "Application.Dto" {
+  class VisitNotificationDto {
+    +Guid Id
+    +string Reference
+    +string Status
+    +string VisitorName
+    +string VisitorEmail
+    +string VisitorPhone
+    +DateTime Start
+    +DateTime End
+    +bool NotifyByEmail
+    +bool NotifyBySms
+    +DateTime CreatedAt
+    +DateTime? UpdatedAt
+  }
+  class CreateVisitNotificationDto {
+    +string VisitorName
+    +string VisitorEmail
+    +string VisitorPhone
+    +DateTime Start
+    +DateTime End
+    +bool NotifyByEmail
+    +bool NotifyBySms
+  }
+  class UpdateVisitNotificationDto {
+    +DateTime? Start
+    +DateTime? End
+    +bool? NotifyByEmail
+    +bool? NotifyBySms
+  }
+}
+
+package "DataModel.Model" {
+  class VisitNotificationDataModel {
+    +Guid Id
+    +string Reference
+    +string Status
+    +string VisitorName
+    +string VisitorEmail
+    +string VisitorPhone
+    +DateTime Start
+    +DateTime End
+    +bool NotifyByEmail
+    +bool NotifyBySms
+    +string CreatedBy
+    +DateTime CreatedAt
+    +string? UpdatedBy
+    +DateTime? UpdatedAt
+    +byte[] RowVersion
+  }
+  class VisitNotificationEntityConfiguration {
+    +Configure(builder)
+  }
+}
+
+package "Application" {
+  interface IVisitNotificationRepository {
+    +VisitNotification? GetById(VisitId id)
+    +IEnumerable<VisitNotification> GetAll()
+    +IEnumerable<VisitNotification> Search(string? reference, string? visitorName, DateTime? from, DateTime? to)
+    +VisitNotification Add(VisitNotification v)
+    +VisitNotification Update(VisitNotification v)
+    +void Delete(VisitId id)
+    +void SaveChanges()
+  }
+
+  class VisitNotificationRepository {
+    -AppDbContext _context
+    +VisitNotificationRepository(AppDbContext context)
+    +VisitNotification? GetById(VisitId id)
+    +IEnumerable<VisitNotification> GetAll()
+    +IEnumerable<VisitNotification> Search(string? reference, string? visitorName, DateTime? from, DateTime? to)
+    +VisitNotification Add(VisitNotification v)
+    +VisitNotification Update(VisitNotification v)
+    +void Delete(VisitId id)
+    +void SaveChanges()
+  }
+
+  interface IVisitNotificationFactory {
+    +VisitNotification NewVisit(VisitId? id, VisitReference reference, Visitor visitor, VisitSlot slot, NotificationPreference pref, AuditInfo audit)
+  }
+  class VisitNotificationFactory {
+    +NewVisit(VisitId? id, VisitReference reference, Visitor visitor, VisitSlot slot, NotificationPreference pref, AuditInfo audit) : VisitNotification
+  }
+
+  interface IVisitNotificationMapper {
+    +VisitNotification ToDomain(CreateVisitNotificationDto dto)
+    +VisitNotificationDto ToDto(VisitNotification domain)
+    +VisitNotificationDataModel ToDataModel(VisitNotification domain)
+    +VisitNotification ToDomainFromDataModel(VisitNotificationDataModel dm)
+  }
+  class VisitNotificationMapper {
+    +VisitNotificationMapper()
+    +VisitNotification ToDomain(CreateVisitNotificationDto dto)
+    +VisitNotificationDto ToDto(VisitNotification domain)
+    +VisitNotificationDataModel ToDataModel(VisitNotification domain)
+    +VisitNotification ToDomainFromDataModel(VisitNotificationDataModel dm)
+  }
+
+  interface IVisitNotificationValidator {
+    +ValidateForCreate(dto : CreateVisitNotificationDto) : void
+    +ValidateForUpdate(dto : UpdateVisitNotificationDto) : void
+  }
+  class VisitNotificationValidator {
+    +ValidateForCreate(dto : CreateVisitNotificationDto) : void
+    +ValidateForUpdate(dto : UpdateVisitNotificationDto) : void
+  }
+
+  interface INotificationSender {
+    +SendAsync(notification : VisitNotification, channel : string) : Task
+  }
+  class EmailNotificationSender {
+    +SendAsync(notification : VisitNotification, channel : string) : Task
+  }
+  class SmsNotificationSender {
+    +SendAsync(notification : VisitNotification, channel : string) : Task
+  }
+
+  interface IVisitNotificationService {
+    +VisitNotificationDto Schedule(CreateVisitNotificationDto dto)
+    +VisitNotificationDto Approve(Guid id, int officerId)
+    +VisitNotificationDto Cancel(Guid id, string reason)
+    +VisitNotificationDto? GetById(Guid id)
+    +IEnumerable<VisitNotificationDto> Search(string? reference, string? visitorName, DateTime? from, DateTime? to)
+  }
+
+  class VisitNotificationService {
+    -IVisitNotificationRepository _repo
+    -IVisitNotificationFactory _factory
+    -IVisitNotificationMapper _mapper
+    -IVisitNotificationValidator _validator
+    -IEnumerable<INotificationSender> _senders
+    +VisitNotificationService(IVisitNotificationRepository repo, IVisitNotificationFactory factory, IVisitNotificationMapper mapper, IVisitNotificationValidator validator, IEnumerable<INotificationSender> senders)
+    +VisitNotificationDto Schedule(CreateVisitNotificationDto dto)
+    +VisitNotificationDto Approve(Guid id, int officerId)
+    +VisitNotificationDto Cancel(Guid id, string reason)
+    +VisitNotificationDto? GetById(Guid id)
+    +IEnumerable<VisitNotificationDto> Search(string? reference, string? visitorName, DateTime? from, DateTime? to)
+  }
+
+  class VisitNotificationController {
+    -IVisitNotificationService _service
+    +VisitNotificationController(IVisitNotificationService service)
+    +IActionResult Schedule(CreateVisitNotificationDto dto)
+    +IActionResult Approve(Guid id, int officerId)
+    +IActionResult Cancel(Guid id, string reason)
+    +IActionResult GetById(Guid id)
+    +IActionResult Search(string? reference, string? visitorName, DateTime? from, DateTime? to)
+  }
+}
+
+package "Infrastructure.Persistence" {
+  class AppDbContext {
+    +DbSet\<VisitNotificationDataModel\> VisitNotifications
+    +SaveChanges()
+  }
+  class VisitNotificationDataSeeder {
+    +Seed(context : AppDbContext)
+  }
+  class EfUnitOfWork {
+    -AppDbContext _context
+    +Commit()
+  }
+}
+
+' Implementations and relationships
+VisitNotificationRepository ..|> IVisitNotificationRepository
+VisitNotificationFactory ..|> IVisitNotificationFactory
+VisitNotificationMapper ..|> IVisitNotificationMapper
+VisitNotificationValidator ..|> IVisitNotificationValidator
+EmailNotificationSender ..|> INotificationSender
+SmsNotificationSender ..|> INotificationSender
+VisitNotificationService ..|> IVisitNotificationService
+
+VisitNotificationService --> IVisitNotificationRepository
+VisitNotificationService --> IVisitNotificationFactory
+VisitNotificationService --> IVisitNotificationMapper
+VisitNotificationService --> IVisitNotificationValidator
+VisitNotificationService --> INotificationSender
+VisitNotificationController --> IVisitNotificationService
+
+VisitNotificationMapper --> Domain.Model.VisitNotification.VisitNotification
+VisitNotificationMapper --> VisitNotificationDto
+VisitNotificationMapper --> VisitNotificationDataModel
+
+VisitNotificationRepository --> AppDbContext
+VisitNotificationRepository --> VisitNotificationDataModel
+VisitNotificationEntityConfiguration --> VisitNotificationDataModel
+
+VisitNotification --> VisitScheduled
+VisitNotification --> VisitApproved
+VisitNotification --> VisitCancelled
+VisitNotification --> NotificationSent
+
+VisitSpecification ..> VisitNotification : evaluates
+
+@enduml

@@ -1,0 +1,33 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title System Sequence Diagram (SSD) - US3.2.2 - Load Internal Authorization Role (Level 1)
+
+autonumber
+
+actor "System User" as User
+participant "System" as System
+
+activate User
+
+note over User, System
+User authenticated via Keycloak (valid token)
+end note
+
+User -> System : open application / access system
+activate System
+
+System -> System : call backend to load role (GET /api/user/role)
+alt internal role exists and is active
+    System -> System : build menu (allowed items)
+    System --> User : show permitted features / menu
+else internal role missing or inactive
+    System --> User : show "Access Denied" message
+end
+
+deactivate System
+deactivate User
+
+@enduml

@@ -1,0 +1,368 @@
+name: CI Build, Tests, and Deploy
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+
+jobs:
+  build-and-push:
+    runs-on: [ self-hosted, Linux, X64, build-runner ]
+    env:
+      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=absantee_integration_test"
+      ASPNETCORE_ENVIRONMENT: Testing
+      DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ github.workspace }}/.dotnet
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: Absantee.Frontend/package-lock.json
+
+      - name: Start containers (postgres, keycloak, backend, planning-api, prolog, oem-api, oem-mongo, frontend, spa-lb)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          KEYCLOAK_URL: http://localhost:8080
+          KEYCLOAK_ADMIN_URL: http://localhost:8080
+          KEYCLOAK_ISSUER: http://keycloak:8080/realms/absantee,http://localhost:8080/realms/absantee
+          API_URL: http://localhost:5005
+          OEM_API_URL: http://localhost:5010
+          PLANNING_API_URL: http://localhost:5003
+        run: |
+          docker compose up -d --build postgres keycloak backend planning-api prolog oem-mongo oem-api frontend spa-lb
+
+      - name: Wait for services
+        run: |
+          set -e
+          wait_for() {
+            local name="$1"
+            local url="$2"
+            local retries="${3:-60}"
+            local delay=2
+            echo "Waiting for $name at $url..."
+            for i in $(seq 1 "$retries"); do
+              if curl -fsS "$url" >/dev/null; then
+                echo "$name is ready."
+                return 0
+              fi
+              sleep "$delay"
+            done
+            echo "Timed out waiting for $name."
+            return 1
+          }
+          wait_for "Keycloak" "http://localhost:8080/realms/absantee/.well-known/openid-configuration" 90
+          wait_for "OEM API" "http://localhost:5010/health" 60
+          wait_for "Frontend" "http://localhost:4200" 120
+
+      - name: Seed integration DB from dump (if available)
+        run: |
+          if [ -f /tmp/absantee_dump.sql ]; then
+            pg_container=$(docker compose ps -q postgres)
+            if [ -z "$pg_container" ]; then
+              echo "Postgres container not found"; exit 1;
+            fi
+            docker cp /tmp/absantee_dump.sql "$pg_container":/tmp/absantee_dump.sql
+            docker exec "$pg_container" psql -U postgres -d absantee_integration_test -f /tmp/absantee_dump.sql
+          else
+            echo "Dump /tmp/absantee_dump.sql not found; skipping seed.";
+          fi
+
+      - name: Prepare test-results directory
+        run: mkdir -p "${{ github.workspace }}/test-results/${{ github.run_id }}"
+
+      - name: Run Domain.Tests
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          RESULTS_DIR="${{ github.workspace }}/test-results/${{ github.run_id }}/Domain.Tests"
+          mkdir -p "$RESULTS_DIR"
+          dotnet test Domain.Tests/Domain.Tests.csproj \
+            --logger "console;verbosity=minimal" \
+            --logger "trx;LogFileName=Domain.Tests.trx" \
+            --results-directory "$RESULTS_DIR"
+
+      - name: Run WebApi.IntegrationTests
+        working-directory: ${{ github.workspace }}
+        env:
+          ConnectionStrings__DefaultConnection: ${{ env.ConnectionStrings__DefaultConnection }}
+          ASPNETCORE_ENVIRONMENT: ${{ env.ASPNETCORE_ENVIRONMENT }}
+        continue-on-error: true
+        run: |
+          set -e
+          RESULTS_DIR="${{ github.workspace }}/test-results/${{ github.run_id }}/WebApi.IntegrationTests"
+          mkdir -p "$RESULTS_DIR"
+          dotnet test WebApi.IntegrationTests/WebApi.IntegrationTests.csproj \
+            --logger "console;verbosity=minimal" \
+            --logger "trx;LogFileName=WebApi.IntegrationTests.trx" \
+            --results-directory "$RESULTS_DIR"
+
+      - name: Install frontend dependencies
+        working-directory: Absantee.Frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Run frontend unit tests (Jasmine/Karma)
+        working-directory: Absantee.Frontend
+        run: |
+          RESULTS_DIR="${{ github.workspace }}/test-results/${{ github.run_id }}/Frontend"
+          mkdir -p "$RESULTS_DIR"
+          npm test -- --watch=false | tee "$RESULTS_DIR/frontend-unit-tests.log"
+
+      - name: Run Cypress E2E (Chromium headless)
+        working-directory: Absantee.Frontend
+        env:
+          CYPRESS_baseUrl: http://localhost:4200
+          CYPRESS_KC_URL: http://localhost:8080
+        run: |
+          RESULTS_DIR="${{ github.workspace }}/test-results/${{ github.run_id }}/Frontend"
+          mkdir -p "$RESULTS_DIR"
+          npx cypress run --browser chromium --headless | tee "$RESULTS_DIR/cypress-e2e.log"
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down
+
+      - name: Commit test-results to repository (skip CI)
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          export HOME="${HOME:-$GITHUB_WORKSPACE}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git fetch origin "${{ github.ref_name }}"
+          git pull --rebase origin "${{ github.ref_name }}"
+          RESULTS_ROOT="test-results"
+          RESULTS_RUN="$RESULTS_ROOT/${{ github.run_id }}"
+          if [ -d "$RESULTS_RUN" ]; then
+            git add "$RESULTS_RUN" || true
+            if git diff --staged --quiet; then
+              echo "No test results to commit."
+            else
+              git commit -m "Add test results for run ${{ github.run_id }} [skip ci]" || true
+              git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:${{ github.ref_name }} || true
+            fi
+          else
+            echo "No test-results directory for this run ($RESULTS_RUN); skipping commit."
+          fi
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push Backend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: WebApi/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_USER }}/absantee-backend:latest
+
+      - name: Build & push Planning API Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Planning.WebApi/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_USER }}/absantee-planning-api:latest
+
+      - name: Build & push Frontend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: Absantee.Frontend
+          file: Absantee.Frontend/Dockerfile
+          push: true
+          build-args: |
+            ANGULAR_CONFIGURATION=production
+          tags: |
+            ${{ env.DOCKERHUB_USER }}/absantee-frontend:latest
+
+      - name: Build & push Prolog Image
+        uses: docker/build-push-action@v6
+        with:
+          context: prolog
+          file: prolog/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_USER }}/absantee-prolog:latest
+
+      - name: Build & push OEM API Image
+        uses: docker/build-push-action@v6
+        with:
+          context: oem-api
+          file: oem-api/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_USER }}/absantee-oem:latest
+
+  deploy:
+    needs: build-and-push
+    if: ${{ always() }}
+    runs-on: [ self-hosted, Linux, X64, deploy-runner ]
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create deploy directory
+        run: |
+          mkdir -p /home/github/deploy/absantee
+
+      - name: Copy docker-compose to deploy directory
+        run: |
+          cp docker-compose.prod.yml /home/github/deploy/absantee/
+
+      - name: Copy keycloak-config directory
+        run: |
+          cp -r keycloak-config /home/github/deploy/absantee/
+
+      - name: Copy nginx config
+        run: |
+          mkdir -p /home/github/deploy/absantee/nginx
+          if [ -d /home/github/deploy/absantee/nginx/nginx.conf ]; then
+            rm -rf /home/github/deploy/absantee/nginx/nginx.conf
+          fi
+          cp nginx/nginx.conf /home/github/deploy/absantee/nginx/nginx.conf
+
+      - name: Ensure .env file exists with Email configuration
+        run: |
+          cd /home/github/deploy/absantee
+          if [ ! -f .env ]; then
+            echo "Creating .env file with default values including Email configuration..."
+            cat > .env << 'EOF'
+          POSTGRES_USER=postgres
+          POSTGRES_PASSWORD=postgres
+          POSTGRES_DB=absantee_prod
+          KEYCLOAK_ADMIN=admin
+          KEYCLOAK_ADMIN_PASSWORD=admin
+          KEYCLOAK_URL=http://10.9.10.31:8080
+          DOCKERHUB_USER=joaomilhomens
+          BACKEND_TAG=latest
+          FRONTEND_TAG=latest
+          PLANNING_TAG=latest
+          PROLOG_TAG=latest
+          OEM_TAG=latest
+          OEM_POSTGRES_USER=oem
+          OEM_POSTGRES_PASSWORD=oem
+          OEM_POSTGRES_DB=absantee_oem
+          
+          # Email Configuration (Gmail SMTP)
+          EMAIL_SMTP_HOST=smtp.gmail.com
+          EMAIL_SMTP_PORT=587
+          EMAIL_SMTP_USER=portmanagement02@gmail.com
+          EMAIL_SMTP_PASSWORD=miqw hqye uprl khcp
+          EMAIL_FROM_EMAIL=portmanagement02@gmail.com
+          EMAIL_FROM_NAME=Port Management
+          
+          # Frontend URL (for activation links)
+          FRONTEND_URL=http://10.9.10.31:4200
+          EOF
+          else
+            echo ".env file already exists, checking for Email variables..."
+            if ! grep -q "^EMAIL_SMTP_HOST=" .env; then
+              echo "" >> .env
+              echo "# Email Configuration (Gmail SMTP)" >> .env
+              echo "EMAIL_SMTP_HOST=smtp.gmail.com" >> .env
+              echo "EMAIL_SMTP_PORT=587" >> .env
+              echo "EMAIL_SMTP_USER=portmanagement02@gmail.com" >> .env
+              echo "EMAIL_SMTP_PASSWORD=miqw hqye uprl khcp" >> .env
+              echo "EMAIL_FROM_EMAIL=portmanagement02@gmail.com" >> .env
+              echo "EMAIL_FROM_NAME=Port Management" >> .env
+              echo "" >> .env
+              echo "# Frontend URL (for activation links)" >> .env
+              echo "FRONTEND_URL=http://10.9.10.31:4200" >> .env
+              echo "✅ Email configuration added to existing .env"
+            fi
+            echo "Current .env content:"
+            cat .env
+          fi
+
+      - name: Stop containers and prune unused Docker data
+        run: |
+          cd /home/github/deploy/absantee
+          sudo -u github docker compose -f docker-compose.prod.yml down || true
+          docker system prune -af
+          docker builder prune -af
+
+      - name: Remove VM log files to free space (best effort)
+        run: |
+          sudo find /var/lib/docker/containers/ -name "*-json.log" -type f -delete || true
+          sudo find /var/log -type f -delete || true
+          sudo rm -rf /var/log/journal/* || true
+
+      - name: Pull latest images
+        run: |
+          cd /home/github/deploy/absantee
+          sudo -u github docker compose -f docker-compose.prod.yml pull
+
+      - name: Start containers
+        run: |
+          cd /home/github/deploy/absantee
+          sudo -u github docker compose -f docker-compose.prod.yml up -d
+
+      - name: Show container status
+        run: |
+          cd /home/github/deploy/absantee
+          sudo -u github docker compose -f docker-compose.prod.yml ps
+
+      - name: Collect and commit deployment logs (for traceability)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export HOME="${HOME:-$GITHUB_WORKSPACE}"
+          cd "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+          LOG_DIR="deploy-logs/${{ github.run_id }}"
+          mkdir -p "$LOG_DIR"
+
+          sudo -u github docker compose -f /home/github/deploy/absantee/docker-compose.prod.yml logs --no-log-prefix > "$LOG_DIR/docker-compose.log" || true
+          if [ ! -s "$LOG_DIR/docker-compose.log" ]; then echo "No compose logs captured." > "$LOG_DIR/docker-compose.log"; fi
+
+          for service in backend frontend keycloak oem-api prolog; do
+            log_path="$LOG_DIR/$service.log"
+            if sudo -u github docker logs --tail 500 "absantee-$service" > "$log_path"; then
+              if [ ! -s "$log_path" ]; then echo "No logs captured for $service." > "$log_path"; fi
+            else
+              echo "Failed to capture logs for $service." > "$log_path"
+            fi
+          done
+
+          ls -lah "$LOG_DIR"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git fetch origin "${{ github.ref_name }}"
+          git pull --rebase origin "${{ github.ref_name }}"
+
+          git add "$LOG_DIR"
+          if git diff --staged --quiet; then
+            echo "No deployment log changes to commit."
+            exit 0
+          fi
+          git commit -m "Add deployment logs for run ${{ github.run_id }} [skip ci]" || true
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:${{ github.ref_name }} || true

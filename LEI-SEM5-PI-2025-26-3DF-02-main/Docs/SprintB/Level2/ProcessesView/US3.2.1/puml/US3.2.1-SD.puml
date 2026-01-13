@@ -1,0 +1,103 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Sequence Diagram (SD) - US3.2.1 - Authenticate using the external IAM provider (Level 2)
+
+autonumber
+
+actor "System User" as User
+participant "SPA" as SPA
+participant "Router\n(AuthGuard)" as Guard
+participant "AuthInterceptor" as Interceptor
+participant "Backend API" as Backend
+participant "JWT Middleware" as Middleware
+participant "Keycloak\n(IAM Provider)" as IAM
+
+activate User
+
+User -> SPA : request protected route (/admin)
+activate SPA
+
+SPA -> Guard : route activation check
+activate Guard
+
+Guard -> SPA : isAuthenticated?
+SPA --> Guard : false
+
+Guard --> User : redirect to IAM login
+deactivate Guard
+deactivate SPA
+
+User -> IAM : authenticate (enter credentials)
+activate IAM
+IAM -> IAM : validate credentials
+IAM --> User : redirect back with authorization code
+deactivate IAM
+
+User -> SPA : return to callback URL (?code=abc123)
+activate SPA
+
+SPA -> IAM : exchange authorization code for tokens (PKCE)
+activate IAM
+IAM -> IAM : validate code and issue tokens
+IAM --> SPA : access_token, id_token, refresh_token
+deactivate IAM
+
+SPA -> SPA : establish authenticated session
+SPA --> User : render requested page (authenticated)
+deactivate SPA
+
+... protected request ...
+
+User -> SPA : request protected API data
+activate SPA
+
+SPA -> Interceptor : outgoing HTTP request
+activate Interceptor
+
+Interceptor -> SPA : get access token
+SPA --> Interceptor : Bearer access_token
+
+Interceptor -> Backend : HTTP request + Authorization header
+activate Backend
+
+Backend -> Middleware : validate JWT
+activate Middleware
+
+Middleware -> IAM : obtain JWKS keys (if needed)
+activate IAM
+
+IAM --> Middleware : public signing keys (JWKS)
+deactivate IAM
+
+Middleware -> Middleware : validate signature and claims
+Middleware --> Backend : token valid
+deactivate Middleware
+
+Backend --> Interceptor : 200 OK {data}
+deactivate Backend
+Interceptor --> SPA : response
+deactivate Interceptor
+
+SPA --> User : render protected content
+deactivate SPA
+
+... logout ...
+
+User -> SPA : logout
+activate SPA
+
+SPA -> IAM : end session (OIDC logout)
+activate IAM
+
+IAM --> SPA : redirect post-logout
+deactivate IAM
+
+SPA -> SPA : clear tokens and session data
+SPA --> User : show logged-out view
+deactivate SPA
+
+deactivate User
+
+@enduml

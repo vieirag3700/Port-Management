@@ -1,0 +1,102 @@
+:host {
+  display: block;
+  padding: 1rem;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #1f2937;
+}
+
+.vessel-type-form {
+  background: #ffffff;
+  padding: 0.9rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.vessel-type-form h2 {
+  margin: 0 0 0.9rem 0;
+  color: #2d3748;
+}
+
+.vessel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.row {
+  display: block;
+}
+
+.col {
+  width: 100%;
+}
+
+label {
+  display: block;
+  margin-top: 0.35rem;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e0;
+  box-sizing: border-box;
+  font-size: 0.78rem;
+}
+
+textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+button {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-save {
+  background: #16a34a;
+  color: #fff;
+}
+.btn-save:hover:not([disabled]) {
+  background: #15803d;
+}
+
+.btn-clear {
+  background: #ffffff;
+  color: #000;
+  border: 1px solid #e6eef6;
+}
+.btn-clear:hover {
+  background: #f3f4f6;
+}
+
+.btn-save[disabled], .btn-clear[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 800px) {
+  .row {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,218 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+skinparam classAttributeIconSize 0
+
+title Class Diagram (CD) - US2.2.2 - Register and update vessel records
+
+package "Domain.Model.Vessel" {
+  class Vessel {
+    +int Id
+    +ImoNumber ImoNumber
+    +VesselName Name
+    +VesselType VesselType
+    +OperatorName Operator
+    +SetId(int id) : void
+    +UpdateName(string name) : void
+    +UpdateOperator(string operatorName) : void
+    +UpdateVesselType(VesselType vesselType) : void
+  }
+
+  class ImoNumber {
+    +string Value
+    -ImoNumber(string value)
+    +{static} Create(string imo) : ImoNumber
+    +{static} TryCreate(string imo, out ImoNumber? result) : bool
+    +ToString() : string
+    +Equals(object? obj) : bool
+    +GetHashCode() : int
+  }
+
+  class VesselName {
+    +string Value
+    -VesselName(string value)
+    +{static} Create(string name) : VesselName
+    +{static} TryCreate(string name, out VesselName? result) : bool
+    +ToString() : string
+    +Equals(object? obj) : bool
+    +GetHashCode() : int
+  }
+
+  class OperatorName {
+    +string Value
+    -OperatorName(string value)
+    +{static} Create(string operatorName) : OperatorName
+    +{static} TryCreate(string operatorName, out OperatorName? result) : bool
+    +ToString() : string
+    +Equals(object? obj) : bool
+    +GetHashCode() : int
+  }
+
+  class ImoValidator {
+    +{static} IsValid(string imo) : bool
+  }
+
+  Vessel "1" o-- "1" ImoNumber
+  Vessel "1" o-- "1" VesselName
+  Vessel "1" o-- "1" OperatorName
+  Vessel "1" o-- "1" Domain.Model.VesselType.VesselType
+  ImoNumber ..> ImoValidator : uses
+}
+
+package "Domain.Model.VesselType" {
+  class VesselType {
+    +int Id
+    +string Name
+  }
+}
+
+package "Application.DTO.Vessel" {
+  class VesselDto {
+    +int Id
+    +string ImoNumber
+    +string Name
+    +string Type
+    +string Operator
+  }
+
+  class CreateVesselDto {
+    +string ImoNumber
+    +string Name
+    +string Type
+    +string Operator
+  }
+
+  class UpdateVesselDto {
+    +string Name
+    +string Type
+    +string Operator
+  }
+}
+
+package "DataModel.Model" {
+  class VesselDataModel {
+    +int Id
+    +string ImoNumber
+    +string Name
+    +int VesselTypeId
+    +VesselTypeDataModel? VesselType
+    +string Operator
+  }
+
+  class VesselTypeDataModel {
+    +int Id
+    +string Name
+  }
+
+  VesselDataModel "1" o-- "0..1" VesselTypeDataModel
+}
+
+package "Domain.IRepository" {
+  interface IVesselRepository {
+    +RegisterVessel(Vessel vessel) : Task
+    +UpdateVessel(Vessel vessel) : Task<Vessel?>
+    +SearchVessels(string? imo, string? name, string? operatorName) : Task<List<Vessel>>
+    +GetVesselById(int vesselId) : Task<Vessel?>
+  }
+}
+
+package "DataModel.Repository" {
+  class VesselRepository {
+    -AbsanteeContext _context
+    +VesselRepository(AbsanteeContext context)
+    +RegisterVessel(Vessel vessel) : Task
+    +UpdateVessel(Vessel vessel) : Task<Vessel?>
+    +SearchVessels(string? imo, string? name, string? operatorName) : Task<List<Vessel>>
+    +GetVesselById(int vesselId) : Task<Vessel?>
+  }
+}
+
+package "Domain.Factory" {
+  interface IVesselFactory {
+    +NewVessel(string imoNumber, string name, VesselType vesselType, string operatorName) : Vessel
+  }
+
+  class VesselFactory {
+    +NewVessel(string imoNumber, string name, VesselType vesselType, string operatorName) : Vessel
+  }
+}
+
+package "Application.Mappers" {
+  class VesselMapper {
+    +{static} ToDto(Vessel vessel) : VesselDto
+    +{static} ToDto(List<Vessel> vessels) : List<VesselDto>
+    +{static} ToDomain(CreateVesselDto dto, VesselType vesselType) : Vessel
+  }
+}
+
+package "DataModel.Mapper" {
+  class VesselMapperData {
+    +{static} ToDomain(VesselDataModel dataModel) : Vessel
+    +{static} ToDataModel(Vessel domain) : VesselDataModel
+  }
+}
+
+package "Application.Services" {
+  interface IVesselService {
+    +GetAllVessels() : Task<IEnumerable<VesselDto>>
+    +GetVesselById(int id) : Task<VesselDto?>
+    +CreateVessel(CreateVesselDto createVesselDto, List<string> errorMessages) : Task<VesselDto?>
+    +UpdateVessel(int id, UpdateVesselDto updateVesselDto, List<string> errorMessages) : Task<bool>
+    +VesselExists(string name) : Task<bool>
+  }
+
+  class VesselService {
+    -IVesselRepository _vesselRepository
+    -IVesselFactory _vesselFactory
+    -IVesselTypeRepository _vesselTypeRepository
+    +VesselService(IVesselRepository vesselRepository, IVesselFactory vesselFactory, IVesselTypeRepository vesselTypeRepository)
+    +GetAllVessels() : Task<IEnumerable<VesselDto>>
+    +GetVesselById(int id) : Task<VesselDto?>
+    +CreateVessel(CreateVesselDto createVesselDto, List<string> errorMessages) : Task<VesselDto?>
+    +UpdateVessel(int id, UpdateVesselDto updateVesselDto, List<string> errorMessages) : Task<bool>
+    +VesselExists(string name) : Task<bool>
+  }
+}
+
+package "WebApi.Controllers" {
+  class VesselController {
+    -IVesselService _vesselService
+    +VesselController(IVesselService vesselService)
+    +GetAll() : Task<IActionResult>
+    +GetById(int id) : Task<IActionResult>
+    +Create(CreateVesselDto dto) : Task<IActionResult>
+    +Update(int id, UpdateVesselDto dto) : Task<IActionResult>
+  }
+}
+
+package "Infrastructure.Persistence" {
+  class AbsanteeContext {
+    +DbSet<VesselDataModel> Vessels
+    +DbSet<VesselTypeDataModel> VesselTypes
+  }
+}
+
+VesselRepository ..|> IVesselRepository
+VesselFactory ..|> IVesselFactory
+VesselService ..|> IVesselService
+
+VesselService --> IVesselRepository
+VesselService --> IVesselFactory
+VesselService --> Application.Mappers.VesselMapper
+VesselController --> IVesselService
+
+Application.Mappers.VesselMapper --> Domain.Model.Vessel.Vessel
+Application.Mappers.VesselMapper --> VesselDto
+Application.Mappers.VesselMapper --> CreateVesselDto
+
+DataModel.Mapper.VesselMapperData --> Domain.Model.Vessel.Vessel
+DataModel.Mapper.VesselMapperData --> VesselDataModel
+
+VesselRepository --> AbsanteeContext
+VesselRepository --> VesselDataModel
+VesselRepository --> DataModel.Mapper.VesselMapperData
+
+VesselFactory --> Domain.Model.Vessel.Vessel
+
+@enduml

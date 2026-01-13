@@ -1,0 +1,46 @@
+@startuml
+
+package "Storage Area Aggregate" {
+    entity "StorageArea" <<entity, root>>
+    class SAid <<value>>
+    class Location <<value>>
+    class ComplementaryInfo <<value>>
+    class CurrentOccupancy <<value>>
+    class DistanceToDocks <<value>>
+    class MaxCapacity <<value>>
+    class SAName <<value>>
+    class ServedDocks <<value>>
+    class Type <<value>>
+
+    StorageArea "1" --> "1" SAid : represents <
+    StorageArea "1" --> "1" Location : located >
+    StorageArea "1" --> "1" ComplementaryInfo : contains >
+    StorageArea "1" --> "1" CurrentOccupancy : characterized with >
+    StorageArea "1" --> "1" DistanceToDocks : has >
+    StorageArea "1" --> "1" MaxCapacity : defined by >
+    StorageArea "1" --> "1" SAName : contains >
+    StorageArea "1" --> "1" ServedDocks : served >
+    StorageArea "1" --> "1" Type : has >
+}
+
+package "Dock Aggregate" {
+
+    entity Dock <<entity, root>>
+    class Id <<value>>
+    class Name <<value>>
+    class Location <<value>>
+    class Length <<value>>
+    class Depth <<value>>
+    class MaxDraft <<value>>
+
+    Dock "1" -down-> "1" Id : has >
+    Dock "1" -down-> "1" Name : has >
+    Dock "1" -down-> "1" Location : has >
+    Dock "1" -down-> "1" Length : has >
+    Dock "1" -down-> "1" Depth : has >
+    Dock "1" -down-> "1" MaxDraft : has >
+    Dock "1" -down-> "1" Transport : has >
+}
+
+Dock "1" --down- "*" StorageArea : has >
+@enduml

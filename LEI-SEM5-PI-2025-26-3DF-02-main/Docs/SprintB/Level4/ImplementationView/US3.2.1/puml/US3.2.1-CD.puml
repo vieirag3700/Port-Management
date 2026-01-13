@@ -1,0 +1,142 @@
+﻿@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+allowmixing
+
+title Class Diagram (CD) - US3.2.1 - Authenticate using the external IAM provider (Level 4)
+
+package "Angular Frontend" as FE {
+
+  class AuthGuard {
+    -authService: AuthService
+    +canActivate(route, state): boolean | UrlTree
+  }
+
+  class AuthService {
+    -oauthService: OAuthService
+    -router: Router
+    -tokenStorage: TokenStorage
+    -isAuthenticatedSubject: BehaviorSubject<boolean>
+    +isAuthenticated$: Observable<boolean>
+    +initAuth(): Promise<boolean>
+    +login(): void
+    +logout(): void
+    +isAuthenticated(): boolean
+    +processCallback(url: string): Promise<void>
+    +tryRefresh(): Promise<boolean>
+    +getAccessToken(): string
+    +getIdToken(): string
+    +getUserClaims(): any
+    +getUserExternalId(): string | null
+    +getUserEmail(): string | null
+    +getUserName(): string | null
+  }
+
+  class AuthInterceptor {
+    -authService: AuthService
+    +intercept(req, next): Observable<HttpEvent<any>>
+  }
+
+  class TokenStorage {
+    +getAccessToken(): string | null
+    +getRefreshToken(): string | null
+    +storeTokens(accessToken: string, refreshToken: string, idToken: string): void
+    +clear(): void
+  }
+
+  class OAuthService <<external-lib>> {
+    +configure(config): void
+    +initCodeFlow(): void
+    +tryLoginCodeFlow(): Promise<void>
+    +loadDiscoveryDocumentAndTryLogin(): Promise<void>
+    +getAccessToken(): string
+    +getIdToken(): string
+    +getIdentityClaims(): any
+    +logOut(): void
+  }
+
+  class Router <<Angular Router>> {
+    +navigate(commands, extras?): Promise<boolean>
+    +navigateByUrl(url, extras?): Promise<boolean>
+  }
+}
+
+package ".NET Core Backend" as BE {
+
+  class Program {
+    +Main(args): void
+    +ConfigureServices(): void
+    +AddAuthentication(): void
+    +AddJwtBearer(): void
+  }
+
+  class AuthController {
+    -authService: IAuthService
+    +GetProtectedResource(): IActionResult
+  }
+
+  interface IAuthService {
+    +ValidateAndGetUserClaimsAsync(token): Task<UserClaimsDto>
+  }
+
+  class AuthServiceImpl {
+    -tokenValidator: ITokenValidator
+    +ValidateAndGetUserClaimsAsync(token): Task<UserClaimsDto>
+  }
+
+  interface ITokenValidator {
+    +ValidateTokenAsync(token): Task<ClaimsPrincipal>
+  }
+
+  class TokenValidatorImpl {
+    -config: IConfiguration
+    +ValidateTokenAsync(token): Task<ClaimsPrincipal>
+  }
+
+  class "appsettings.json" as Config {
+    +Authentication.Authority: string
+    +Authentication.Audience: string
+    +Authentication.RequireHttpsMetadata: bool
+  }
+
+  class HttpContext {
+    +User: ClaimsPrincipal
+    +Request: HttpRequest
+  }
+}
+
+package "Keycloak (External IAM)" as IAM {
+
+  interface KeycloakAPI {
+    +/realms/{realm}/protocol/openid-connect/auth
+    +/realms/{realm}/protocol/openid-connect/token
+    +/realms/{realm}/protocol/openid-connect/logout
+    +/realms/{realm}/protocol/openid-connect/certs
+    +/realms/{realm}/.well-known/openid-configuration
+  }
+}
+
+AuthGuard --> AuthService : uses
+AuthInterceptor --> AuthService : uses
+AuthService --> OAuthService : wraps OIDC flow\n(PKCE, tokens)
+AuthService --> Router : redirects
+AuthService --> TokenStorage : stores tokens
+AuthService --> IAM : calls auth/token/logout endpoints
+
+Program --> Config : reads
+Program --> IAuthService : registers DI
+Program --> ITokenValidator : registers DI
+
+AuthController --> IAuthService : uses
+AuthController --> HttpContext : reads User
+
+IAuthService <|.. AuthServiceImpl
+ITokenValidator <|.. TokenValidatorImpl
+
+AuthServiceImpl --> ITokenValidator : validates token
+TokenValidatorImpl --> Config : reads Authority/Audience
+
+FE ..> BE : <<REST API /api/*>>
+
+@enduml

@@ -1,0 +1,165 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title Class Diagram (CD) - US3.2.2 - Load Internal Authorization Role (Level 3)
+
+package "Angular Frontend" {
+
+  class AppComponent <<component>> {
+    -menuItems: MenuItem[]
+    +ngOnInit(): void
+    +loadUserRoleAndMenu(): void
+  }
+
+  class AuthorizationService <<service>> {
+    -http: HttpClient
+    -apiUrl: string
+    -userRoleSubject: BehaviorSubject<UserRole | null>
+    +userRole$: Observable<UserRole | null>
+    +loadUserRole(): Observable<UserRole | null>
+    +getUserRole(): UserRole | null
+    +hasPermission(permission: string): boolean
+  }
+
+  class MenuService <<service>> {
+    -menuItemsSubject: BehaviorSubject<MenuItem[]>
+    +menuItems$: Observable<MenuItem[]>
+    -allMenuItems: MenuItem[]
+    +buildMenu(permissions: string[], role?: string): void
+    -filterMenuByPermissions(items: MenuItem[], permissions: string[], role?: string): MenuItem[]
+  }
+
+  class MenuBar <<component>> {
+    -menuItems: MenuItem[]
+    -userRole: string | null
+    -subscriptions: Subscription[]
+    +ngOnInit(): void
+    +ngOnDestroy(): void
+    +toggleMenu(item: MenuItem): void
+    +navigateTo(item: MenuItem): void
+  }
+
+  class MenuItem {
+    +label: string
+    +route: string
+    +icon?: string
+    +requiredPermission?: string
+    +children?: MenuItem[]
+  }
+
+  interface UserRole {
+    +userId: number
+    +externalId: string
+    +email: string
+    +name?: string
+    +role: string
+    +isActive: boolean
+    +permissions: string[]
+  }
+
+  class AuthInterceptor <<interceptor>> {
+    +intercept(req: HttpRequest, next: HttpHandler): Observable<HttpEvent>
+  }
+
+  class HttpClient <<service>> {
+    +get<T>(url: string): Observable<T>
+  }
+}
+
+package ".NET Core Backend" {
+
+  class UserController <<controller>> {
+    -_userService: IUserService
+    +GetUserRole(): Task<ActionResult<UserRoleDTO>>
+  }
+
+  interface IUserService {
+    +GetUserRoleByExternalIdAsync(externalId: string): Task<UserRoleDTO?>
+  }
+
+  class UserService <<service>> {
+    -_userRepository: IUserRepository
+    -_userMapper: UserMapper
+    +GetUserRoleByExternalIdAsync(externalId: string): Task<UserRoleDTO?>
+  }
+
+  interface IUserRepository {
+    +GetByExternalIdAsync(externalId: string): Task<User?>
+    +AddAsync(user: User): Task<User>
+  }
+
+  class UserRepository <<repository>> {
+  }
+
+  class UserMapper <<mapper>> {
+    +ToRoleDTO(user: User): UserRoleDTO
+  }
+
+  class DDDNetCoreDbContext <<DbContext>> {
+    +Users: DbSet<User>
+    +OnModelCreating(modelBuilder: ModelBuilder): void
+  }
+
+  class UserRoleDTO <<DTO>> {
+    +UserId: long
+    +ExternalId: string
+    +Email: string
+    +Name: string?
+    +Role: string
+    +IsActive: bool
+    +Permissions: List<string>
+  }
+}
+
+package "Domain Entities" {
+  class User <<entity>> {
+    +Id: long
+    +ExternalId: string
+    +Email: string
+    +Name: string?
+    +Role: UserRole
+    +IsActive: bool
+    +Permissions: List<string>
+  }
+
+  enum UserRole <<enum>> {
+    Admin
+    Manager
+    Viewer
+  }
+}
+
+AppComponent --> AuthorizationService : loadUserRole()
+AppComponent --> MenuService : buildMenu()
+AppComponent --> MenuBar : passes menuItems
+AuthorizationService --> HttpClient : calls /api/user/role
+MenuBar --> AuthorizationService : subscribes userRole$
+MenuBar --> MenuService : subscribes menuItems$
+MenuService --> MenuItem : uses
+
+AuthInterceptor ..> HttpClient : intercepts requests
+
+UserController --> IUserService : uses
+IUserService <|.. UserService : implements
+UserService --> IUserRepository : uses
+IUserRepository <|.. UserRepository
+UserService --> UserMapper : uses
+UserMapper --> User : maps from
+UserMapper --> UserRoleDTO : creates
+DDDNetCoreDbContext --> User : DbSet<User>
+
+AuthorizationService --> UserController : GET /api/user/role
+
+note right of UserController
+[Authorize]
+Extracts externalId from JWT
+Returns 200 OK or 403 if inactive/missing role
+end note
+
+note left of MenuService
+Filters menu based on permissions
+end note
+
+@enduml

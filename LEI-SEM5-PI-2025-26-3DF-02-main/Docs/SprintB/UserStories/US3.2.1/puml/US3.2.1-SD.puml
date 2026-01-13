@@ -1,0 +1,197 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US3.2.1 - Authenticate using the external IAM provider (Level 4)
+
+autonumber
+
+actor "System User" as User
+participant "Angular SPA" as SPA
+participant "AuthGuard" as Guard
+participant "AuthService\n(OAuthService Wrapper)" as AuthService
+participant "TokenStorage" as Storage
+participant "AuthInterceptor" as Interceptor
+participant "HttpClient" as HttpClient
+participant "AuthController" as Controller
+participant "AuthServiceImpl\n(Backend)" as BackendService
+participant "TokenValidator\n(JWT Validator)" as Validator
+participant "JwtBearer\nMiddleware" as Middleware
+participant "Keycloak\n(IAM Provider)" as IAM
+
+activate User
+
+User -> SPA : navigate to /protected
+activate SPA
+
+SPA -> Guard : canActivate()
+activate Guard
+
+Guard -> AuthService : isAuthenticated()
+activate AuthService
+
+AuthService -> Storage : getAccessToken()
+activate Storage
+
+Storage --> AuthService : null
+deactivate Storage
+
+AuthService --> Guard : false
+deactivate AuthService
+
+Guard --> SPA : return UrlTree(/login)
+deactivate Guard
+
+SPA -> AuthService : login() (PKCE start)
+activate AuthService
+
+AuthService -> AuthService : generatePKCEChallenge()
+AuthService -> Storage : store(codeVerifier, state)
+activate Storage
+
+Storage --> AuthService : stored
+deactivate Storage
+
+AuthService --> User : redirect to Keycloak auth endpoint
+deactivate AuthService
+deactivate SPA
+
+User -> IAM : GET /protocol/openid-connect/auth?client_id&scope&state&code_challenge
+activate IAM
+
+IAM --> User : login form
+deactivate IAM
+
+User -> IAM : POST credentials
+activate IAM
+IAM -> IAM : validate credentials
+IAM --> User : redirect to SPA callback with code+state
+deactivate IAM
+
+User -> SPA : load /callback?code=XYZ&state=ABC
+activate SPA
+
+SPA -> AuthService : handleCallback(code, state)
+activate AuthService
+
+AuthService -> Storage : getCodeVerifier(state)
+activate Storage
+
+Storage --> AuthService : codeVerifier
+deactivate Storage
+
+AuthService -> HttpClient : POST /protocol/openid-connect/token
+activate HttpClient
+
+HttpClient -> IAM : code_verifier + code
+activate IAM
+IAM -> IAM : validate PKCE + issue tokens
+IAM --> HttpClient : access_token, refresh_token, id_token
+deactivate IAM
+
+HttpClient --> AuthService : tokens
+deactivate HttpClient
+
+AuthService -> Storage : storeTokens()
+activate Storage
+
+Storage --> AuthService : done
+deactivate Storage
+
+AuthService -> AuthService : schedule silent refresh
+AuthService --> SPA : authentication successful
+deactivate AuthService
+deactivate SPA
+
+... protected request ...
+
+User -> SPA : triggers API action
+activate SPA
+
+SPA -> Interceptor : outgoing request
+activate Interceptor
+
+Interceptor -> AuthService : getAccessToken()
+activate AuthService
+
+AuthService -> Storage : getAccessToken()
+activate Storage
+
+Storage --> AuthService : access_token
+deactivate Storage
+
+AuthService --> Interceptor : access_token
+deactivate AuthService
+
+Interceptor -> HttpClient : GET /api/protected-resource
+activate HttpClient
+
+HttpClient -> Middleware : HTTP Request + Bearer token
+activate Middleware
+
+Middleware -> Validator : validateJWT(token)
+activate Validator
+
+Validator -> IAM : fetch JWKS (if cache expired)
+activate IAM
+
+IAM --> Validator : JWKS keys
+deactivate IAM
+
+Validator -> Validator : verify signature + issuer + audience + expiry
+Validator --> Middleware : ClaimsPrincipal
+deactivate Validator
+
+Middleware --> HttpClient : token valid
+deactivate Middleware
+
+HttpClient -> Controller : pass-through request
+activate Controller
+
+Controller -> BackendService : Process Business Logic
+activate BackendService
+
+BackendService --> Controller : OutputDTO
+deactivate BackendService
+
+Controller --> HttpClient : 200 OK + Data
+deactivate Controller
+
+HttpClient --> Interceptor : response
+deactivate HttpClient
+
+Interceptor --> SPA : response
+deactivate Interceptor
+
+SPA --> User : render protected data
+deactivate SPA
+
+... logout ...
+
+User -> SPA : logout()
+activate SPA
+
+SPA -> AuthService : logout()
+activate AuthService
+
+AuthService -> IAM : GET /protocol/openid-connect/logout?id_token_hint&post_logout_redirect_uri
+activate IAM
+
+IAM --> User : redirect back to SPA post logout
+deactivate IAM
+
+AuthService -> Storage : clearTokens()
+activate Storage
+
+Storage --> AuthService : cleared
+deactivate Storage
+
+AuthService --> SPA : logout complete
+deactivate AuthService
+
+SPA --> User : show logged-out view
+deactivate SPA
+deactivate User
+
+@enduml

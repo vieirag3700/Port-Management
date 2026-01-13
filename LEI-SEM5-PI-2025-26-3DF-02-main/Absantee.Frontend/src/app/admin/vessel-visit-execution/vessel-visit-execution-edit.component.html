@@ -1,0 +1,308 @@
+<div class="page-container">
+  <div class="page-header">
+    <h1>Edit Vessel Visit Execution</h1>
+  </div>
+
+  <div *ngIf="loading" class="loading-spinner">
+    <div class="spinner"></div>
+    <p>Loading...</p>
+  </div>
+
+  <div *ngIf="error" class="alert alert-error">
+    {{ error }}
+  </div>
+
+  <div *ngIf="successMessage" class="alert alert-success">
+    {{ successMessage }}
+  </div>
+
+  <div *ngIf="!loading && vve" class="form-card">
+    <form class="vve-edit-form" (ngSubmit)="onSubmit()" #editForm="ngForm">
+
+      <!-- Associated VVN (Disabled) -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <label>Vessel Visit Notification<span class="required">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            [value]="vve.vvnId + ' - ' + vve.vesselName"
+            disabled>
+          <small class="form-text">The associated VVN cannot be changed</small>
+        </div>
+      </div>
+
+      <!-- Vessel Info -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <label>Vessel<span class="required">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            [value]="vve.vesselName"
+            disabled>
+        </div>
+      </div>
+
+      <div class="form-row" *ngIf="vve?.lastModifiedAt || vve?.lastModifiedBy">
+        <div class="form-group full-width">
+          <label>Last modified</label>
+          <div class="form-text">{{ getLastModificationInfo() }}</div>
+        </div>
+      </div>
+
+      <!-- Actual Arrival with Checkbox -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <div class="checkbox-wrapper">
+            <input
+              type="checkbox"
+              id="enableArrival"
+              [(ngModel)]="enableArrivalEdit"
+              name="enableArrival">
+            <label for="enableArrival">Enable editing of Actual Arrival</label>
+          </div>
+          <label>Actual Arrival<span class="required">*</span></label>
+          <input
+            type="datetime-local"
+            id="actualArrival"
+            name="actualArrival"
+            class="form-control"
+            [(ngModel)]="actualArrival"
+            [disabled]="!enableArrivalEdit"
+            required>
+        </div>
+      </div>
+
+      <!-- Actual Departure with Checkbox -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <div class="checkbox-wrapper">
+            <input
+              type="checkbox"
+              id="enableDeparture"
+              [(ngModel)]="enableDepartureEdit"
+              name="enableDeparture">
+            <label for="enableDeparture">Enable editing of Actual Departure</label>
+          </div>
+          <label>Actual Departure</label>
+          <input
+            type="datetime-local"
+            id="actualDeparture"
+            name="actualDeparture"
+            class="form-control"
+            [(ngModel)]="actualDeparture"
+            [disabled]="!enableDepartureEdit">
+        </div>
+      </div>
+
+      <!-- Actual Berth Time (US 4.1.8) -->
+      <div class="form-row">
+        <div class="form-group half-width">
+          <label>Actual Berth Time<span class="required">*</span></label>
+          <input
+            type="datetime-local"
+            id="actualBerthTime"
+            name="actualBerthTime"
+            class="form-control"
+            [(ngModel)]="actualBerthTime"
+            required>
+          <small class="form-text">Time when vessel actually berthed at the dock (must be between arrival and departure)</small>
+        </div>
+
+        <!-- Actual Unberth Time (US 4.1.8) -->
+        <div class="form-group half-width">
+          <label>Actual Unberth Time<span class="required">*</span></label>
+          <input
+            type="datetime-local"
+            id="actualUnberthTime"
+            name="actualUnberthTime"
+            class="form-control"
+            [(ngModel)]="actualUnberthTime"
+            required>
+          <small class="form-text">Time when vessel actually unberthed from the dock (must be between arrival and departure)</small>
+        </div>
+      </div>
+
+      <!-- Dock ID Assigned with Checkbox -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <div class="checkbox-wrapper">
+            <input
+              type="checkbox"
+              id="enableBerth"
+              [(ngModel)]="enableBerthEdit"
+              name="enableBerth">
+            <label for="enableBerth">Enable editing of Dock ID</label>
+          </div>
+          <label>Dock ID Assigned<span class="required">*</span></label>
+          <input
+            type="text"
+            id="berth"
+            name="berth"
+            class="form-control"
+            [(ngModel)]="berth"
+            (ngModelChange)="onBerthChange()"
+            [disabled]="!enableBerthEdit"
+            placeholder="e.g., 1, 2, A1, B2"
+            required>
+          <small class="form-text warning" *ngIf="berthChanged && enableBerthEdit">
+            ⚠️ Warning: Dock ID differs from originally assigned dock ({{ originalBerth }}).
+          </small>
+        </div>
+      </div>
+
+
+      <!-- Notes -->
+      <div class="form-row">
+        <div class="form-group full-width">
+          <label>Notes</label>
+          <textarea
+            id="notes"
+            name="notes"
+            class="form-control"
+            [(ngModel)]="notes"
+            rows="5"
+            placeholder="Additional notes, observations, or warnings..."></textarea>
+        </div>
+      </div>
+
+
+      <!-- US 4.1.9: Operations Execution Section -->
+      <div class="operations-section">
+        <div class="section-header" (click)="toggleOperationsSection()">
+          <h3>
+            <i class="fas" [ngClass]="showOperationsSection ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+            Operations Execution (from Operation Plan)
+            <span class="badge" [ngClass]="getStatusBadgeClass('completed')">
+              {{ getOperationsByStatus('completed').length }} / {{ executedOperations.length }} completed
+            </span>
+          </h3>
+        </div>
+
+        <div class="operations-content" *ngIf="showOperationsSection">
+          <p class="section-description">
+            Track the execution of planned operations derived from the Operation Plan.
+            Update status, confirm or modify start/end times and resource usage.
+          </p>
+
+          <!-- Operations Table -->
+          <div class="operations-table" *ngIf="executedOperations.length > 0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Operation Type</th>
+                  <th>Crane ID</th>
+                  <th>Staff ID</th>
+                  <th>Start Time</th>
+                  <th>End Time</th>
+                  <th>Delay (min)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let operation of executedOperations; let i = index">
+                  <td>
+                    <span class="operation-badge">{{ operation.operationType || 'N/A' }}</span>
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="form-control crane-id-input"
+                      [(ngModel)]="operation.craneId"
+                      [name]="'craneId-' + i"
+                      placeholder="e.g., CRANE-123"
+                      [disabled]="operation.status === 'planned'">
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="form-control staff-id-input"
+                      [(ngModel)]="operation.staffId"
+                      [name]="'staffId-' + i"
+                      placeholder="e.g., A-413121"
+                      [disabled]="operation.status === 'planned'">
+                  </td>
+                  <td>
+                    <input
+                      type="datetime-local"
+                      class="form-control time-input"
+                      [(ngModel)]="operation.actualStartTime"
+                      [name]="'startTime-' + i"
+                      [disabled]="operation.status === 'planned'">
+                  </td>
+                  <td>
+                    <input
+                      type="datetime-local"
+                      class="form-control time-input"
+                      [(ngModel)]="operation.actualEndTime"
+                      [name]="'endTime-' + i"
+                      [disabled]="operation.status === 'planned' || operation.status === 'started'">
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      class="form-control delay-input"
+                      [(ngModel)]="operation.delayMinutes"
+                      [name]="'delayMinutes-' + i"
+                      placeholder="0"
+                      min="0"
+                      [disabled]="operation.status !== 'delayed' && operation.status !== 'completed'">
+                  </td>
+                  <td>
+                    <select
+                      class="form-control status-select"
+                      [(ngModel)]="operation.status"
+                      [name]="'status-' + i"
+                      (change)="updateOperationStatus(operation, operation.status)">
+                      <option value="planned">Planned</option>
+                      <option value="started">Started</option>
+                      <option value="completed">Completed</option>
+                      <option value="delayed">Delayed</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div *ngIf="executedOperations.length === 0" class="no-operations">
+            <p>No operations found in Operation Plan for this vessel.</p>
+          </div>
+
+          <!-- Operation Summary -->
+          <div class="operations-summary" *ngIf="executedOperations.length > 0">
+            <div class="summary-item">
+              <span class="summary-label">Planned:</span>
+              <span class="summary-value">{{ getOperationsByStatus('planned').length }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Started:</span>
+              <span class="summary-value">{{ getOperationsByStatus('started').length }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Completed:</span>
+              <span class="summary-value">{{ getOperationsByStatus('completed').length }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Delayed:</span>
+              <span class="summary-value">{{ getOperationsByStatus('delayed').length }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()" [disabled]="saving">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving || editForm.invalid">
+          <span *ngIf="!saving">Save Changes</span>
+          <span *ngIf="saving">Saving...</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+

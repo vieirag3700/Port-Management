@@ -1,0 +1,141 @@
+@startuml US2.2.3-DM
+'https://plantuml.com/class-diagram
+
+title US2.2.3 - Domain Model Excerpt
+
+package "Dock Aggregate" <<aggregate>> {
+
+    entity Dock <<aggregate root>> {
+        + Id: DockId <<readonly>>
+        + Name: DockName <<readonly>>
+        + Location: DockLocation <<readonly>>
+        + Length: DockLength <<readonly>>
+        + Depth: DockDepth <<readonly>>
+        + MaxDraft: DockMaxDraft <<readonly>>
+        + AllowedVesselTypes: AllowedVesselTypes <<readonly>>
+        + CreatedTime: DockCreatedTime <<readonly>>
+        + UpdatedTime: DockUpdatedTime <<readonly>>
+        --
+        + Dock(id: DockId, name: DockName, location: DockLocation, ...)
+        --
+        + UpdateName(name: DockName): void
+        + UpdateLocation(location: DockLocation): void
+        + UpdateLength(length: DockLength): void
+        + UpdateDepth(depth: DockDepth): void
+        + UpdateMaxDraft(maxDraft: DockMaxDraft): void
+        + UpdateAllowedVesselTypes(types: AllowedVesselTypes): void
+        + Update(name: DockName, location: DockLocation, ...): void
+    }
+
+    object DockId <<value object>> {
+        + Value: int
+        --
+        + DockId()
+        + DockId(id: int)
+    }
+
+    object DockName <<value object>> {
+        + Name: string
+        --
+        + DockName(name: string)
+    }
+
+    object DockLocation <<value object>> {
+        + Location: string
+        --
+        + DockLocation(location: string)
+    }
+
+    object DockLength <<value object>> {
+        + Length: double
+        --
+        + DockLength(length: double)
+    }
+
+    object DockDepth <<value object>> {
+        + Depth: double
+        --
+        + DockDepth(depth: double)
+    }
+
+    object DockMaxDraft <<value object>> {
+        + MaxDraft: double
+        --
+        + DockMaxDraft(maxDraft: double)
+    }
+
+    object AllowedVesselTypes <<value object>> {
+        + AllowedTypes: IReadOnlyList<VesselType>
+        --
+        + AllowedVesselTypes(vesselTypes: IEnumerable<VesselType>)
+    }
+
+    object DockCreatedTime <<value object>> {
+        + CreatedTime: DateTime
+        --
+        + DockCreatedTime(createdTime: DateTime)
+    }
+
+    object DockUpdatedTime <<value object>> {
+        + UpdatedTime: DateTime
+        --
+        + DockUpdatedTime(updatedTime: DateTime)
+    }
+}
+
+package "VesselType Aggregate" <<aggregate>> {
+    entity VesselType <<aggregate root>> {
+        + Id: VesselTypeId
+        + Name: VesselTypeName
+        + Description: VesselTypeDescription
+        + CreatedTime: VesselTypeCreatedTime
+        + UpdatedTime: VesselTypeUpdatedTime
+    }
+
+    object VesselTypeId <<value object>> {
+        + Value: int
+    }
+
+    object VesselTypeName <<value object>> {
+        + Name: string
+    }
+
+    object VesselTypeDescription <<value object>> {
+        + Description: string
+    }
+
+    object VesselTypeCreatedTime <<value object>> {
+        + CreatedTime: DateTime
+    }
+
+    object VesselTypeUpdatedTime <<value object>> {
+        + UpdatedTime: DateTime
+    }
+}
+
+' Composition relationships within Dock aggregate
+Dock *-- DockId : composed of
+Dock *-- DockName : composed of
+Dock *-- DockLocation : composed of
+Dock *-- DockLength : composed of
+Dock *-- DockDepth : composed of
+Dock *-- DockMaxDraft : composed of
+Dock *-- AllowedVesselTypes : composed of
+Dock *-- DockCreatedTime : composed of
+Dock *-- DockUpdatedTime : composed of
+
+' Composition relationships within VesselType aggregate
+VesselType *-- VesselTypeId : composed of
+VesselType *-- VesselTypeName : composed of
+VesselType *-- VesselTypeDescription : composed of
+VesselType *-- VesselTypeCreatedTime : composed of
+VesselType *-- VesselTypeUpdatedTime : composed of
+
+' Cross-aggregate reference
+AllowedVesselTypes --> VesselType : references *
+
+note top of Dock : Aggregate Root - IMMUTABLE\nProperties with private setters\nUpdates via methods that automatically\nupdate UpdatedTime timestamp\n\nFollows Domain-Driven Design:\n- Constructor ensures valid state\n- Update methods encapsulate business logic\n- UpdatedTime automatically managed
+note top of VesselType : Referenced Aggregate\nDefines vessel types that\ncan berth at docks
+note bottom of AllowedVesselTypes : Cross-aggregate reference\nMaintains list of permitted\nvessel types for this dock
+
+@enduml

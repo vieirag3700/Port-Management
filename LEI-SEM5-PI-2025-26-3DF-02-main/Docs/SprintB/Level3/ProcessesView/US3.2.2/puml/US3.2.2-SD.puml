@@ -1,0 +1,113 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US3.2.2 - Load Internal Authorization Role (Level 3)
+
+autonumber
+
+actor "System User" as User
+participant ":AppComponent" as App
+participant ":AuthService" as AuthSvc
+participant ":AuthorizationService" as AuthzSvc
+participant ":MenuService" as MenuSvc
+participant ":AuthInterceptor" as Interceptor
+participant ":HttpClient" as Http
+participant ":UserController" as UserController
+participant "JwtBearer\nMiddleware" as Middleware
+participant ":UserService (Backend)" as UserSvcBE
+participant ":DbContext" as DbContext
+participant ":Database" as DB
+
+activate User
+
+note over User, App
+User authenticated via Keycloak (valid token)
+end note
+
+User -> App : app initialization after login
+activate App
+
+App -> AuthSvc : isAuthenticated()
+activate AuthSvc
+
+AuthSvc --> App : true
+deactivate AuthSvc
+
+App -> Http : GET /api/user/role
+activate Http
+
+Http -> Interceptor : intercept(request)
+activate Interceptor
+
+Interceptor -> AuthSvc : getAccessToken()
+activate AuthSvc
+
+AuthSvc --> Interceptor : Bearer token
+deactivate AuthSvc
+Interceptor -> UserController : forward request\n(with Authorization header)
+deactivate Interceptor
+
+activate UserController
+
+UserController -> Middleware : validate JWT
+activate Middleware
+Middleware -> Middleware : signature/issuer/audience check
+Middleware --> UserController : continue pipeline
+deactivate Middleware
+
+UserController -> UserSvcBE : GetUserRoleByExternalId(sub)
+activate UserSvcBE
+
+UserSvcBE -> DbContext : query user + role + permissions
+activate DbContext
+
+DbContext -> DB : SELECT * FROM User JOIN Role\nWHERE ExternalId = sub
+activate DB
+
+DB --> DbContext : entity or null
+deactivate DB
+
+DbContext --> UserSvcBE : entity or null
+deactivate DbContext
+
+alt role exists and active
+    UserSvcBE --> UserController : RoleDto
+else missing/inactive
+    UserSvcBE --> UserController : null
+end
+
+deactivate UserSvcBE
+
+alt role loaded
+    UserController --> Http : 200 OK { role, permissions }
+else
+    UserController --> Http : 403 Forbidden { error }
+end
+
+deactivate UserController
+
+Http --> App : response (DTO or error)
+deactivate Http
+
+activate AuthzSvc
+
+alt success
+    App -> AuthzSvc : setUserRole(role, permissions)
+    AuthzSvc -> MenuSvc : role/permission updated
+    activate MenuSvc
+    MenuSvc -> MenuSvc : filter menu by permissions
+    MenuSvc --> App : menuItems$
+    deactivate MenuSvc
+
+    App --> User : render allowed menu/features
+else access denied
+    App --> User : show "Access denied: no active role"
+end
+
+deactivate AuthzSvc
+deactivate App
+deactivate User
+
+@enduml

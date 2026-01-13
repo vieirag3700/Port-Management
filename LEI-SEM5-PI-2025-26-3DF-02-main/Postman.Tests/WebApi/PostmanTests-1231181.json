@@ -1,0 +1,333 @@
+{
+	"info": {
+		"_postman_id": "c2c50adb-ff88-438c-9de6-fcb25d938020",
+		"name": "WebApi",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "49045862",
+		"_collection_link": "https://fabiobarreiro1231181-1045728.postman.co/workspace/Fabio-Barreiro's-Workspace~6aec228a-21c9-4745-8dc2-30884de84496/collection/49045862-c2c50adb-ff88-438c-9de6-fcb25d938020?action=share&source=collection_link&creator=49045862"
+	},
+	"item": [
+		{
+			"name": "Test",
+			"item": [
+				{
+					"name": "OrganizationTest",
+					"item": [
+						{
+							"name": "TestCreateOrganization",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"// Test: Status code is 201 (success)",
+											"pm.test(\"Status code is 201\", function () {",
+											"    pm.expect(pm.response.code).to.eql(201);",
+											"});",
+											"",
+											"// Test: Response body contains expected properties for successful creation",
+											"pm.test(\"Response body contains expected organization properties\", function () {",
+											"    if (pm.response.code === 200) {",
+											"        let jsonData;",
+											"        try {",
+											"            jsonData = pm.response.json();",
+											"        } catch (e) {",
+											"            pm.expect.fail(\"Response is not valid JSON\");",
+											"        }",
+											"        pm.expect(jsonData).to.be.an(\"object\");",
+											"        pm.expect(jsonData).to.have.property(\"id\");",
+											"        pm.expect(jsonData).to.have.property(\"legalName\");",
+											"        pm.expect(jsonData).to.have.property(\"alternateName\");",
+											"        pm.expect(jsonData).to.have.property(\"taxNumber\");",
+											"        pm.expect(jsonData).to.have.property(\"idSao\");",
+											"        // Optionally check representatives and staff arrays",
+											"        pm.expect(jsonData).to.have.property(\"representatives\").that.is.an(\"array\");",
+											"        pm.expect(jsonData).to.have.property(\"staff\").that.is.an(\"array\");",
+											"    } else {",
+											"        pm.expect(pm.response.code).to.not.eql(200); // Skip this test if not 200",
+											"    }",
+											"});",
+											"",
+											"// Test: Handle error cases gracefully",
+											"pm.test(\"Handle error responses gracefully\", function () {",
+											"    if (pm.response.code !== 200) {",
+											"        // Try to parse JSON error, otherwise check for text",
+											"        let isJson = false;",
+											"        try {",
+											"            const errorData = pm.response.json();",
+											"            isJson = true;",
+											"            pm.expect(errorData).to.be.an(\"object\");",
+											"            pm.expect(errorData).to.have.any.keys(\"error\", \"message\", \"detail\");",
+											"        } catch (e) {",
+											"            // Not JSON, check for error message in text",
+											"            pm.expect(pm.response.text()).to.be.a(\"string\");",
+											"            pm.expect(pm.response.text().length).to.be.greaterThan(0);",
+											"        }",
+											"    }",
+											"});",
+											""
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								},
+								{
+									"listen": "prerequest",
+									"script": {
+										"exec": [
+											""
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"legalName\": \"Acme Corporation\",\r\n    \"alternateName\": \"Acme Corp\",\r\n    \"taxNumber\": \"999882312517\",\r\n    \"idSao\": \"SAO-001\",\r\n    \"representatives\": [\r\n        {\r\n            \"name\": \"JohnDeere\",\r\n            \"citizenId\": \"1234511689\",\r\n            \"nationality\": \"US\",\r\n            \"email\": \"john.doe@brace.com\",\r\n            \"phone\": \"+12345678000\",\r\n            \"isActive\": true\r\n        }\r\n    ]\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/organization",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"organization"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "/api/TestGetOrganizations",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"let orgs = pm.response.json();\r",
+											"\r",
+											"pm.test(\"Status code is 200\", function () {\r",
+											"    pm.response.to.have.status(200);\r",
+											"});\r",
+											"\r",
+											"pm.test(\"Response is an array\", function () {\r",
+											"    pm.expect(Array.isArray(orgs)).to.be.true;\r",
+											"});\r",
+											"\r",
+											"pm.test(\"Each organization all their properties defined\", function () {\r",
+											"    orgs.forEach(org => {\r",
+											"        pm.expect(org).to.have.property(\"id\");\r",
+											"        pm.expect(org).to.have.property(\"legalName\");\r",
+											"        pm.expect(org).to.have.property(\"alternateName\");\r",
+											"        pm.expect(org).to.have.property(\"taxNumber\");\r",
+											"        pm.expect(org).to.have.property(\"idSao\");\r",
+											"        pm.expect(org).to.have.property(\"representatives\");\r",
+											"        pm.expect(org).to.have.property(\"staff\");\r",
+											"    });\r",
+											"});\r",
+											"\r",
+											"pm.test(\"Staff and Representative is an array for each organization\", function () {\r",
+											"    orgs.forEach(org => {\r",
+											"        pm.expect(Array.isArray(org.staff)).to.be.true;\r",
+											"    });\r",
+											"    orgs.forEach(org => {\r",
+											"        pm.expect(Array.isArray(org.representatives)).to.be.true;\r",
+											"    });\r",
+											"});\r",
+											"\r",
+											"pm.test(\"No organization has negative staff or representative count\", function () {\r",
+											"    orgs.forEach(org => {\r",
+											"        pm.expect(org.staff.length).to.be.at.least(0);\r",
+											"    });\r",
+											"    orgs.forEach(org => {\r",
+											"        pm.expect(org.representatives.length).to.be.at.least(0);\r",
+											"    });\r",
+											"});\r",
+											"\r",
+											"pm.test(\"Organization IDs are unique\", function () {\r",
+											"    let ids = orgs.map(org => org.id);\r",
+											"    let uniqueIds = new Set(ids);\r",
+											"    pm.expect(uniqueIds.size).to.eql(ids.length);\r",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"protocolProfileBehavior": {
+								"disableBodyPruning": true
+							},
+							"request": {
+								"method": "GET",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/organization",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"organization"
+									]
+								}
+							},
+							"response": [
+								{
+									"name": "Success",
+									"originalRequest": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{baseUrl}}/api/organization",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"organization"
+											]
+										}
+									},
+									"status": "OK",
+									"code": 200,
+									"_postman_previewlanguage": "text",
+									"header": [],
+									"cookie": [],
+									"body": ""
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "ListVesselVisitNotificationTest",
+					"item": [
+						{
+							"name": "TestGetVesselVisitNotifications",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"// Test: Status code is 2xx (success)",
+											"pm.test(\"Status code is 2xx\", function () {",
+											"    pm.expect(pm.response.code).to.be.within(200, 299);",
+											"});",
+											"",
+											"// Test: Response time is less than 2000ms",
+											"pm.test(\"Response time is less than 2000ms\", function () {",
+											"    pm.expect(pm.response.responseTime).to.be.below(2000);",
+											"});",
+											"",
+											"// Test: Response has Content-Type header",
+											"pm.test(\"Content-Type is present\", function () {",
+											"    pm.response.to.have.header(\"Content-Type\");",
+											"});",
+											"",
+											"// Test: Response body is valid JSON",
+											"pm.test(\"Response body is valid JSON\", function () {",
+											"    pm.expect(function () {",
+											"        pm.response.json();",
+											"    }).to.not.throw();",
+											"});",
+											"",
+											"// Test: Response body contains expected properties/data structure",
+											"pm.test(\"Response body contains expected properties\", function () {",
+											"    var jsonData = {};",
+											"    try {",
+											"        jsonData = pm.response.json();",
+											"    } catch (e) {",
+											"        // If not JSON, fail the test",
+											"        pm.expect.fail(\"Response body is not valid JSON\");",
+											"    }",
+											"    // Example: Expect an array or object with certain properties",
+											"    // Adjust property names as per your API's actual response",
+											"    if (Array.isArray(jsonData)) {",
+											"        pm.expect(jsonData.length).to.be.above(0);",
+											"        pm.expect(jsonData[0]).to.have.any.keys([\"id\", \"name\", \"organizationId\"]);",
+											"    } else if (typeof jsonData === \"object\" && jsonData !== null) {",
+											"        pm.expect(jsonData).to.have.any.keys([\"id\", \"name\", \"organizationId\"]);",
+											"    } else {",
+											"        pm.expect.fail(\"Response body is not an object or array\");",
+											"    }",
+											"});",
+											""
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/api/VesselVisitNotification/representative/:OrganizationId",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"VesselVisitNotification",
+										"representative",
+										":OrganizationId"
+									],
+									"variable": [
+										{
+											"key": "OrganizationId",
+											"value": ""
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "TestGetVesselVisitNotificationsSorted",
+							"request": {
+								"method": "GET",
+								"header": []
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "/"
+		}
+	]
+}

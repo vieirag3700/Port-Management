@@ -1,0 +1,207 @@
+:host {
+  display: block;
+  padding: 1rem;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #1f2937;
+}
+
+.org-page {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  width: 100%;
+  transition: width 160ms ease;
+}
+
+.org-list-panel {
+  flex: 1;
+  background: #ffffff;
+  padding: 1rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  min-width: 0;
+  border: 1px solid #e5e7eb;
+  transition: width 180ms ease;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.header .controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.controls input {
+  padding: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e0;
+  width: 320px;
+  max-width: 40vw;
+}
+
+.create-toggle {
+  background: linear-gradient(90deg, #16a34a, #059669);
+  border: none;
+  color: white;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.create-toggle:hover {
+  opacity: 0.95;
+}
+
+.table-wrap {
+  overflow: auto;
+  max-height: 70vh;
+  margin-top: 0.5rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+thead {
+  background: #f7fafc;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+th,
+td {
+  padding: 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid #eef2f7;
+  vertical-align: middle;
+  font-size: 0.95rem;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sortable:hover {
+  background: #edf2f7;
+}
+
+.sort-indicator {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.actions.action-buttons {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.actions button {
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: none;
+  background: #2b6cb0;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.actions button:not(.delete-btn) {
+  background: #2b6cb0;
+  color: #fff;
+}
+
+.actions button.edit-btn {
+  background: #e0f2ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+}
+
+.actions .danger {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
+.actions button.delete-btn {
+  background: #f3f4f6 !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+}
+
+.actions button.delete-btn:hover {
+  background: #f3f4f6 !important;
+  color: #111827 !important;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.5rem;
+}
+
+.icon-image {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-btn img {
+  width: 16px;
+  height: 16px;
+  filter: none;
+}
+
+.error {
+  color: #b91c1c;
+  padding: 0.4rem;
+  margin-top: 0.5rem;
+  background: #fff5f5;
+  border-radius: 6px;
+}
+
+.loading {
+  margin-top: 0.5rem;
+  color: #4b5563;
+}
+
+.empty {
+  margin-top: 0.5rem;
+  color: #6b7280;
+}
+
+.org-side-panel {
+  width: 420px;
+  background: #f8fafc;
+  padding: 1rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+  transform: translateX(8px);
+  opacity: 0;
+}
+
+.org-page.has-side .org-side-panel {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.org-page:not(.has-side) .org-side-panel {
+  display: none;
+}

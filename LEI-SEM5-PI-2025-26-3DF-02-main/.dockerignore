@@ -1,0 +1,33 @@
+﻿# Git / CI
+.git
+.gitignore
+.github/
+
+# Node
+**/node_modules/
+**/dist/
+**/.angular/
+
+# .NET
+**/bin/
+**/obj/
+**/.vs/
+
+# Ambiente / segredos
+.env
+.env.*
+nginx/ssl/*.pem
+nginx/ssl/*.key
+
+# Logs
+**/*.log
+logs/
+**/logs/
+
+# Cobertura / testes
+**/coverage/
+**/TestResults/
+
+# Lixo de SO
+**/.DS_Store
+**/Thumbs.db

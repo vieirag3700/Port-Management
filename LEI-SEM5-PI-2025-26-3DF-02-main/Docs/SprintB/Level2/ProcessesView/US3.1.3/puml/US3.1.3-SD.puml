@@ -1,0 +1,69 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Sequence Diagram (SD) - US3.1.3 - Show only the menus relevant to my permissions (Level 2)
+
+autonumber
+
+actor "System User" as User
+participant "AppComponent" as SPA
+participant "Auth Service" as Auth
+participant "Router" as Router
+participant "Menu Engine" as MenuEngine
+participant "Backend API" as Backend
+
+activate User
+
+User -> SPA : open SPA (session already authenticated)
+activate SPA
+
+    SPA -> Auth : getAccessToken()
+    activate Auth
+
+    Auth --> SPA : Bearer token
+    deactivate Auth
+
+    SPA -> MenuEngine : loadRoleAndMenu(token)
+    activate MenuEngine
+
+        MenuEngine -> Backend : GET /api/user/role\nAuthorization: Bearer token
+        activate Backend
+
+        Backend --> MenuEngine : 200 OK { role, permissions }
+        deactivate Backend
+
+        MenuEngine -> MenuEngine : build menu model (filter by permissions)
+        MenuEngine --> SPA : allowed menu items
+    deactivate MenuEngine
+
+    SPA --> User : render SPA with authorized menu options
+deactivate SPA
+
+... navigation attempt ...
+
+User -> Router : click menu option / enter URL
+activate Router
+
+Router -> MenuEngine : roleGuard.validate(route, userRole, permissions)
+activate MenuEngine
+
+MenuEngine --> Router : validationResult (allowed or denied)
+deactivate MenuEngine
+
+alt validationResult == allowed
+    Router -> Backend : fetch feature data (if required)
+    activate Backend
+
+    Backend --> Router : 200 OK { data }
+    deactivate Backend
+
+    Router --> User : display requested feature
+else validationResult == denied
+    Router --> User : redirect /access-denied view
+end
+
+deactivate Router
+
+deactivate User
+@enduml

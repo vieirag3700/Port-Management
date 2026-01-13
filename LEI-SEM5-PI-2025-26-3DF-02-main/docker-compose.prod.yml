@@ -1,0 +1,172 @@
+﻿version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: absantee-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - /home/docker-data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    networks:
+      - absantee-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.0
+    container_name: absantee-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: dev-file
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_HOSTNAME_URL: ${KEYCLOAK_URL}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak-config/absantee-realm.json:/opt/keycloak/data/import/absantee-realm.json:ro
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "8080:8080"
+
+  backend:
+    image: joaomilhomens/absantee-backend:${BACKEND_TAG:-latest}
+    container_name: absantee-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:80
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}"
+      Keycloak__Authority: ${KEYCLOAK_URL}/realms/absantee
+      Keycloak__RequireHttpsMetadata: "false"
+      Frontend__Url: ${FRONTEND_URL}
+      OemApi__BaseUrl: http://oem-api:80
+      Email__SmtpHost: ${EMAIL_SMTP_HOST}
+      Email__SmtpPort: ${EMAIL_SMTP_PORT}
+      Email__SmtpUser: ${EMAIL_SMTP_USER}
+      Email__SmtpPassword: ${EMAIL_SMTP_PASSWORD}
+      Email__FromEmail: ${EMAIL_FROM_EMAIL}
+      Email__FromName: ${EMAIL_FROM_NAME}
+    depends_on:
+      postgres:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "5005:80"
+
+  planning-api:
+    image: joaomilhomens/absantee-planning-api:${PLANNING_TAG:-latest}
+    container_name: absantee-planning-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:80
+      ExternalApis__VesselVisitService: http://backend:80/api/VesselVisitNotification
+      ExternalApis__DockService: http://backend:80/api/dock
+      ExternalApis__StorageAreaService: http://backend:80/api/StorageArea
+      ExternalApis__ResourceService: http://backend:80/api/physicalresource
+      ExternalApis__StaffService: http://backend:80/api/staff
+      PrologService__Url: http://prolog:5000/api/pp/vessel-scheduling
+    depends_on:
+      backend:
+        condition: service_started
+      prolog:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "5003:80"
+
+  prolog:
+    image: joaomilhomens/absantee-prolog:${PROLOG_TAG:-latest}
+    container_name: absantee-prolog
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5000/api/pp/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    image: joaomilhomens/absantee-frontend:${FRONTEND_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    expose:
+      - "80"
+
+  spa-lb:
+    image: nginx:alpine
+    container_name: absantee-spa-lb
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "4200:80"
+
+  oem-api:
+    image: joaomilhomens/absantee-oem:${OEM_TAG:-latest}
+    container_name: absantee-oem-api
+    environment:
+      PORT: 80
+      MONGO_URL: mongodb://oem-mongo:27017/oem
+      VESSEL_VISIT_API_URL: http://backend:80/api/VesselVisitNotification
+      PLANNING_API_URL: http://planning-api:80/api/planning/compute
+      CORS_ALLOWED_ORIGINS: ${FRONTEND_URL}
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/absantee
+      KEYCLOAK_AUDIENCE: absantee-frontend,account
+    depends_on:
+      oem-mongo:
+        condition: service_started
+      backend:
+        condition: service_started
+      planning-api:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - absantee-network
+    ports:
+      - "5010:80"
+
+  oem-mongo:
+    image: mongo:4.4
+    container_name: absantee-oem-mongo
+    volumes:
+      - /home/docker-data/oem-mongo:/data/db
+    restart: unless-stopped
+    ports:
+      - "5442:27017"
+    networks:
+      - absantee-network
+
+volumes:
+  postgres-data:
+  keycloak-data:
+
+networks:
+  absantee-network:
+    driver: bridge

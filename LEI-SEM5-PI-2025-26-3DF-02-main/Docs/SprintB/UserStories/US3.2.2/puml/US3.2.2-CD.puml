@@ -1,0 +1,164 @@
+﻿@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title Class Diagram (CD) - US3.2.2 - Load Internal Authorization Role (Level 4)
+
+package "Angular Frontend" {
+
+  class AppComponent <<component>> {
+    -menuItems: MenuItem[]
+    +ngOnInit(): void
+    +loadUserRoleAndMenu(): void
+  }
+
+  class AuthorizationService <<service>> {
+    -apiUrl: string = "http://localhost:5005/api/user"
+    -userRoleSubject: BehaviorSubject<UserRole | null>
+    +userRole$: Observable<UserRole | null>
+    +loadUserRole(): Observable<UserRole | null>
+    +getUserRole(): UserRole | null
+    +hasPermission(permission: string): boolean
+    +clearUserRole(): void
+  }
+
+  class MenuService <<service>> {
+    -menuItemsSubject: BehaviorSubject<MenuItem[]>
+    +menuItems$: Observable<MenuItem[]>
+    -allMenuItems: MenuItem[]
+    +buildMenu(permissions: string[], role?: string): void
+    -filterMenuByPermissions(items: MenuItem[], permissions: string[], role?: string): MenuItem[]
+    +clearMenu(): void
+  }
+
+  class MenuBar <<component>> {
+    -menuItems: MenuItem[]
+    -userRole: string | null
+    -subscriptions: Subscription[]
+    +ngOnInit(): void
+    +ngOnDestroy(): void
+    +toggleMenu(item: MenuItem): void
+    +navigateTo(item: MenuItem): void
+  }
+
+  class MenuItem {
+    +label: string
+    +route: string
+    +requiredPermission?: string
+    +children?: MenuItem[]
+  }
+
+  class UserRole {
+    +userId: number
+    +externalId: string
+    +email: string
+    +name?: string
+    +role: string
+    +isActive: boolean
+    +permissions: string[]
+  }
+
+  class AuthInterceptor <<interceptor>> {
+    +intercept(req: HttpRequest, next: HttpHandler): Observable<HttpEvent>
+  }
+
+  class HttpClient <<service>> {
+    +get<T>(url: string): Observable<T>
+  }
+
+  class Router <<service>> {
+    +navigate(commands: any[]): Promise<boolean>
+  }
+}
+
+package ".NET Core Backend" {
+
+  class UserController <<controller>> {
+    -_userService: IUserService
+    +GetUserRole(): Task<ActionResult<UserRoleDTO>>
+  }
+
+  interface IUserService {
+    +GetUserRoleByExternalIdAsync(externalId: string): Task<UserRoleDTO?>
+  }
+
+  class UserService <<service>> {
+    -_userRepository: IUserRepository
+    -_mapper: UserMapper
+    +GetUserRoleByExternalIdAsync(externalId: string): Task<UserRoleDTO?>
+  }
+
+  interface IUserRepository {
+    +GetByExternalIdAsync(externalId: string): Task<User?>
+  }
+
+  class UserRepository <<repository>> {
+    -_context: DDDNetCoreDbContext
+    +GetByExternalIdAsync(externalId: string): Task<User?>
+  }
+
+  class UserMapper <<mapper>> {
+    +ToRoleDTO(user: User): UserRoleDTO
+  }
+
+  class DDDNetCoreDbContext <<DbContext>> {
+    +Users: DbSet<User>
+  }
+
+  class UserRoleDTO <<DTO>> {
+    +UserId: long
+    +ExternalId: string
+    +Email: string
+    +Name: string?
+    +Role: string
+    +IsActive: bool
+    +Permissions: List<string>
+  }
+}
+
+package "Domain" {
+  class User <<entity>> {
+    +Id: long
+    +ExternalId: string
+    +Email: string
+    +Name: string?
+    +Role: UserRole
+    +IsActive: bool
+    +Permissions: List<string>
+  }
+
+  enum UserRole <<enum>> {
+    Admin
+    Manager
+    Viewer
+  }
+}
+
+AppComponent --> AuthorizationService : loadUserRole()
+AppComponent --> MenuService : buildMenu()
+MenuBar --> AuthorizationService : observes userRole$
+MenuBar --> MenuService : subscribes menuItems$
+AuthorizationService --> HttpClient : calls GET /api/user/role
+AuthInterceptor ..> HttpClient : intercepts requests
+AppComponent --> Router : navigation on error
+
+UserController --> IUserService
+IUserService <|.. UserService
+UserService --> IUserRepository
+UserService --> UserMapper
+UserMapper --> UserRoleDTO
+UserMapper --> User
+IUserRepository <|.. UserRepository
+UserRepository --> DDDNetCoreDbContext
+DDDNetCoreDbContext --> User
+
+AuthorizationService -> UserController : GET /api/user/role
+
+note right of UserController
+[Authorize]
+Extracts externalId from JWT
+Returns UserRoleDTO or 403
+end note
+
+@enduml

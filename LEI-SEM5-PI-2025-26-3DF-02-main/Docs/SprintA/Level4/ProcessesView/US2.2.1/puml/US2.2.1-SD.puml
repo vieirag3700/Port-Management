@@ -1,0 +1,148 @@
+﻿puml
+@startuml
+
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US2.2.1 - Create and update vessel types
+
+autonumber
+
+actor "Port Authority Officer" as PAO
+participant "VesselTypeController" as Controller
+participant "VesselTypeService" as Service
+participant "VesselTypeFactory" as Factory
+participant "VesselTypeMapper" as Mapper
+participant "VesselTypeRepository" as Repository
+participant "VesselType" as VesselType
+database "SQLite Database" as DB
+
+activate PAO
+
+PAO -> Controller : asks to create/update vessel type
+activate Controller
+
+Controller --> PAO : requests to choose an option (create or update)
+deactivate Controller
+
+PAO -> Controller : choose the option
+activate Controller
+
+alt if user choose create
+    Controller --> PAO : requests vessel type attributes (name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    deactivate Controller
+
+    PAO -> Controller : provides the requested data (createVesselTypeDto)
+    activate Controller
+
+    Controller -> Service : CreateVesselType(createVesselTypeDto, errorMessages)
+    activate Service
+
+    Service -> Mapper : ToDomain(createVesselTypeDto)
+    activate Mapper
+    Mapper --> Service : vesselTypeData
+    deactivate Mapper
+
+    Service -> Factory : NewVesselType(name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    activate Factory
+
+    Factory -> VesselType : new(name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    activate VesselType
+    
+    VesselType -> VesselType : validate attributes
+    
+    VesselType --> Factory : vesselType 
+    deactivate VesselType
+
+    Factory --> Service : vesselType
+    deactivate Factory
+
+    Service -> Repository : Add(vesselType)
+    activate Repository
+
+    Repository -> DB : INSERT INTO VesselType (...)
+    activate DB
+    DB --> Repository : notification of the registration
+    deactivate DB
+
+    Repository --> Service : vessel type added
+    deactivate Repository
+
+    Service -> Mapper : ToDto(vesselType)
+    activate Mapper
+    Mapper --> Service : vesselTypeDto
+    deactivate Mapper
+
+    Service --> Controller : vesselTypeDto
+    deactivate Service
+    deactivate Controller
+
+else if user choose update
+    Controller --> PAO : requests id of the vessel type to update
+    
+    PAO -> Controller : provides the requested data
+    activate Controller
+
+    Controller --> PAO : requests new vessel type attributes (name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    deactivate Controller
+
+    PAO -> Controller : provides the requested data (updateVesselTypeDto)
+    activate Controller
+
+    Controller -> Service : UpdateVesselType(id, updateVesselTypeDto, errorMessages)
+    activate Service
+
+    Service -> Repository : GetById(id)
+    activate Repository
+
+    Repository -> DB : SELECT * FROM VesselType WHERE id = ...
+    activate DB
+    DB --> Repository : vesselType
+    deactivate DB
+
+    Repository --> Service : vesselType
+    deactivate Repository
+
+    Service -> Mapper : ToDomain(updateVesselTypeDto)
+    activate Mapper
+    
+    Mapper --> Service : updatedVesselTypeData
+    deactivate Mapper
+
+    Service -> VesselType : Update(name, description, capacity, maxRows, maxBays, maxTiers, ...)
+    activate VesselType
+    
+    VesselType -> VesselType : validate new attributes
+    
+    VesselType --> Service : vessel type attributes updated
+    deactivate VesselType
+
+    Service -> Repository : Update(vesselType)
+    activate Repository
+
+    Repository -> DB : UPDATE VesselType SET ... WHERE id = ...
+    activate DB
+    
+    DB --> Repository : notification of the update
+    deactivate DB
+
+    Repository --> Service : vessel type updated
+    deactivate Repository
+
+    Service -> Mapper : ToDto(vesselType)
+    activate Mapper
+    
+    Mapper --> Service : vesselTypeDto
+    deactivate Mapper
+
+    Service --> Controller : vesselTypeDto
+    deactivate Service
+
+    Controller --> PAO : displays operation success
+    deactivate Controller
+end
+
+deactivate PAO
+
+@enduml

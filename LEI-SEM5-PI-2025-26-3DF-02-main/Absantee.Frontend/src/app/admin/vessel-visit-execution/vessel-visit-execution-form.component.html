@@ -1,0 +1,132 @@
+<form [formGroup]="vveForm" (ngSubmit)="onSubmit()" class="vve-inline-form">
+  <h3>{{ getFormTitle() }}</h3>
+  <div *ngIf="error" class="alert error">{{ error }}</div>
+
+  <!-- VVN selection only in create mode -->
+  <div class="form-row" *ngIf="!isEditMode && !isViewMode">
+    <label for="vvnSelect">Vessel Visit Notification *</label>
+    <select
+      id="vvnSelect"
+      [(ngModel)]="selectedVvnId"
+      [ngModelOptions]="{standalone: true}"
+      (ngModelChange)="onVVNSelected($event)"
+      required
+    >
+      <option [ngValue]="null">Select VVN</option>
+      <option *ngFor="let vvn of availableVVNs" [ngValue]="vvn.id">
+        VVN-{{ vvn.id }} • {{ vvn.vesselName }}
+      </option>
+    </select>
+  </div>
+
+  <!-- Readonly VVN info in edit/view mode -->
+  <div class="form-row" *ngIf="isEditMode || isViewMode">
+    <label>Vessel Visit Notification</label>
+    <input
+      [value]="selectedVVN ? 'VVN-' + selectedVVN.id + ' • ' + selectedVVN.vesselName : ('VVN-' + vveForm.value.vvnId)"
+      disabled
+    />
+  </div>
+
+  <div class="form-row">
+    <label>Vessel ID <span class="required">*</span></label>
+    <input formControlName="vesselId" />
+  </div>
+  <div class="form-row">
+    <label>Vessel Name <span class="required">*</span></label>
+    <input formControlName="vesselName" />
+  </div>
+  <div class="form-row">
+    <label>Berth <span class="required">*</span></label>
+    <input formControlName="berth" />
+  </div>
+  <div class="form-row">
+    <label>Actual Arrival <span class="required">*</span></label>
+    <input
+      type="datetime-local"
+      formControlName="actualArrival"
+    />
+  </div>
+  <div class="form-row checkbox-row">
+    <input
+      #arrivalDelayRef
+      type="checkbox"
+      [checked]="arrivalDelayChecked"
+      (change)="onArrivalDelayToggle(arrivalDelayRef.checked)"
+      id="arrivalDelay"
+    />
+    <label for="arrivalDelay">Arrival time different from VVN</label>
+  </div>
+  <div class="form-row">
+    <label>Actual Departure <span class="required">*</span></label>
+    <input type="datetime-local" formControlName="actualDeparture" />
+  </div>
+  <div class="form-row">
+    <label>Notes</label>
+    <textarea formControlName="notes" rows="4" placeholder="Optional notes..."></textarea>
+  </div>
+
+  <!-- Operations execution only in edit mode (US 4.1.9) -->
+  <div class="operations-section" *ngIf="executedOperations.length && isEditMode">
+    <div class="section-header" (click)="toggleOperationsSection()">
+      <h4>Cargo Operations Execution</h4>
+      <span class="pill">{{ getOperationsByStatus('completed').length }} / {{ executedOperations.length }} completed</span>
+    </div>
+    <div class="operations-body" *ngIf="showOperationsSection">
+      <p class="section-hint">Atualize tempos e estado dos load/unload para refletir a execução real.</p>
+      <div class="operations-table">
+        <table>
+          <thead>
+          <tr>
+            <th>Container</th>
+            <th>Operation</th>
+            <th>Type</th>
+            <th>Weight</th>
+            <th>Pos</th>
+            <th>Status</th>
+            <th>Start</th>
+            <th>End</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let op of executedOperations; let i = index">
+            <td>{{ op.containerId }}</td>
+            <td><span class="op-badge" [ngClass]="op.operationType === 'LOAD' ? 'load' : 'unload'">{{ op.operationType }}</span></td>
+            <td>{{ op.containerType }}</td>
+            <td>{{ op.weightKg || '-' }}</td>
+            <td>{{ op.bay }}/{{ op.row }}/{{ op.tier }}</td>
+            <td>
+              <select [(ngModel)]="op.status" [ngModelOptions]="{standalone: true}" (change)="updateOperationStatus(op, op.status)">
+                <option value="planned">Planned</option>
+                <option value="started">Started</option>
+                <option value="completed">Completed</option>
+                <option value="delayed">Delayed</option>
+              </select>
+            </td>
+            <td><input type="datetime-local" [(ngModel)]="op.actualStartTime" [ngModelOptions]="{standalone: true}" [disabled]="op.status === 'planned'"></td>
+            <td><input type="datetime-local" [(ngModel)]="op.actualEndTime" [ngModelOptions]="{standalone: true}" [disabled]="op.status === 'planned' || op.status === 'started'"></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="operations-summary">
+        <span>Planned: {{ getOperationsByStatus('planned').length }}</span>
+        <span>Started: {{ getOperationsByStatus('started').length }}</span>
+        <span>Completed: {{ getOperationsByStatus('completed').length }}</span>
+        <span>Delayed: {{ getOperationsByStatus('delayed').length }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="button" class="btn-secondary" (click)="cancel()">
+      Cancel
+    </button>
+    <button
+      type="submit"
+      class="btn-primary"
+      [disabled]="loading || vveForm.invalid || (!isEditMode && availableVVNs.length === 0)"
+    >
+      {{ isEditMode ? 'Update VVE' : 'Create VVE' }}
+    </button>
+  </div>
+</form>

@@ -1,0 +1,88 @@
+@startuml
+allowmixing
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+
+title Class Diagram (CD) - US2.2.4 - Register and Update Storage Areas
+
+package "Web API" as WebApi {
+  class StorageAreaController <<controller>>
+}
+
+package "Application" as App {
+  package "Services" as Services {
+    interface IStorageAreaService
+    class StorageAreaService
+
+    IStorageAreaService <|.. StorageAreaService
+  }
+  package "Mappers" as Mappers {
+    class StorageAreaMapper
+  }
+  package "DTO" as DTO {
+    class StorageAreaDto
+  }
+}
+
+package "Domain" as Dom {
+  package "Models and Factories" as MF {
+    class StorageArea
+    class StorageAreaFactory
+
+    StorageAreaFactory ..> StorageArea : creates
+  }
+  package "Value Objects" as VOs {
+    class SAid
+    class SAName
+    class StorageAreaType
+    class StorageAreaLocation
+    class StorageAreaMaxCapacity
+    class StorageAreaCurrentOccupancy
+    class StorageAreaServedDocks
+    class StorageAreaDistancesToDocks
+    class StorageAreaComplementaryInfo
+  }
+
+  StorageArea .. VOs
+}
+
+package "Infrastructure" as Infra {
+  package "Repositories" as Repos {
+    interface IStorageAreaRepository
+    class StorageAreaRepository
+
+    IStorageAreaRepository <|.. StorageAreaRepository
+  }
+  package "DataModel" as DataModel {
+    class StorageAreaDataModel
+  }
+  package "ORM (EF Core)" as ORM {
+    class AbsenteeContext
+    class StorageAreaEntityTypeConfiguration
+  }
+}
+
+database "Relational DB" as DB
+
+WebApi --> App : call
+App --> Dom : use
+Infra --> App : implements
+Infra --> Dom : use
+Infra --> DB : persistency of data
+
+StorageAreaController --> IStorageAreaService : calls
+
+StorageAreaService --> IStorageAreaRepository : uses
+StorageAreaService --> StorageAreaMapper : uses
+StorageAreaService --> StorageArea : manipulates
+StorageAreaService --> StorageAreaDto : maps to/from
+
+StorageAreaMapper ..> StorageAreaDto : maps
+
+StorageAreaRepository --> StorageAreaDataModel : persists/mapping
+StorageAreaEntityTypeConfiguration --> StorageAreaDataModel : configures
+AbsenteeContext --> DB
+StorageAreaDataModel --> DB : persisted in
+
+@enduml

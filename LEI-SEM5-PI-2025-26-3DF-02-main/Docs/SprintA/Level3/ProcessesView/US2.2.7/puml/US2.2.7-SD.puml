@@ -1,0 +1,328 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US2.2.7 - Review and Decide on Vessel Visit Notifications
+
+autonumber
+
+actor "Port Authority Officer" as PAO
+participant "WebApiClient" as WAC
+participant "VesselVisitNotificationController" as Controller
+participant "VesselVisitNotificationService" as Service
+participant "VesselVisitNotificationRepository" as Repo
+participant "VesselVisitNotification\n(Domain Entity)" as Domain
+database "SQLite Database" as DB
+
+activate PAO
+
+PAO -> WAC : requests list of pending notifications
+
+activate WAC
+
+WAC -> Controller : GET /api/VesselVisitNotification/status/Pending
+activate Controller
+
+Controller -> Service : GetByStatus(NotificationStatus.Pending)
+activate Service
+
+Service -> Repo : GetByStatus(NotificationStatus.Pending)
+activate Repo
+
+Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Status = 1
+activate DB
+
+DB --> Repo : VesselVisitNotificationDataModel list
+deactivate DB
+
+Repo -> Repo : VesselVisitNotificationMapper.ToDomainAsync()
+Repo --> Service : VesselVisitNotification domain entities
+deactivate Repo
+
+Service -> Service : VesselVisitNotificationMapper.ToDto()
+Service --> Controller : VesselVisitNotificationResponseDTO list
+deactivate Service
+
+Controller --> WAC : OK(200) + pending notifications list
+deactivate Controller
+
+WAC --> PAO : displays pending notifications
+deactivate WAC
+
+PAO -> WAC : selects notification {id} and chooses action
+
+activate WAC
+
+alt Approve Notification
+
+    WAC --> PAO : requests officer ID and dock assignment
+    deactivate WAC
+
+    PAO -> WAC : provides officerId and dockId
+    activate WAC
+
+    WAC -> Controller : PATCH /api/VesselVisitNotification/{id}/approve\n+ ApproveRequestDto {officerId}
+    activate Controller
+
+    Controller -> Service : ApproveNotification(id, officerId)
+    activate Service
+
+    Service -> Repo : GetById(VesselVisitNotificationId)
+    activate Repo
+
+    Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : VesselVisitNotificationDataModel
+    deactivate DB
+
+    Repo -> Repo : VesselVisitNotificationMapper.ToDomainAsync()
+    Repo --> Service : VesselVisitNotification domain entity
+    deactivate Repo
+
+    Service -> Domain : ApproveNotification(officerId)
+    activate Domain
+
+    Domain -> Domain : validate current status\n(must be Pending or InProgress)
+    Domain -> Domain : add DecisionLog\n(officerId, Approved, timestamp)
+    Domain -> Domain : set Status = Approved
+    Domain -> Domain : update UpdatedAt timestamp
+
+    Domain --> Service : notification updated
+    deactivate Domain
+
+    Service -> Repo : Update(VesselVisitNotification)
+    activate Repo
+
+    Repo -> Repo : VesselVisitNotificationMapper.ToDataModel()
+
+    Repo -> DB : UPDATE VesselVisitNotifications\nSET Status = 2,\nDecisionLogsJson = {...},\nUpdatedAt = {...}\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : confirmation
+    deactivate DB
+
+    Repo --> Service : confirmation
+    deactivate Repo
+
+    Service -> Service : VesselVisitNotificationMapper.ToDto()
+    Service --> Controller : VesselVisitNotificationResponseDTO
+    deactivate Service
+
+    Controller --> WAC : OK(200) + updated notification
+    deactivate Controller
+
+    WAC --> PAO : displays approval confirmation
+    deactivate WAC
+
+else Reject Notification
+
+    WAC --> PAO : requests officer ID and rejection reason
+    deactivate WAC
+
+    PAO -> WAC : provides officerId and reason
+    activate WAC
+
+    WAC -> Controller : PATCH /api/VesselVisitNotification/{id}/reject\n+ RejectRequestDto {officerId, reason}
+    activate Controller
+
+    Controller -> Service : RejectNotification(id, officerId, reason)
+    activate Service
+
+    Service -> Repo : GetById(VesselVisitNotificationId)
+    activate Repo
+
+    Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : VesselVisitNotificationDataModel
+    deactivate DB
+
+    Repo -> Repo : VesselVisitNotificationMapper.ToDomainAsync()
+    Repo --> Service : VesselVisitNotification domain entity
+    deactivate Repo
+
+    Service -> Domain : RejectNotification(officerId, reason)
+    activate Domain
+
+    Domain -> Domain : validate current status\n(must be Pending or InProgress)
+    Domain -> Domain : add DecisionLog\n(officerId, Rejected, reason, timestamp)
+    Domain -> Domain : set Status = Rejected
+    Domain -> Domain : update UpdatedAt timestamp
+
+    Domain --> Service : notification updated
+    deactivate Domain
+
+    Service -> Repo : Update(VesselVisitNotification)
+    activate Repo
+
+    Repo -> Repo : VesselVisitNotificationMapper.ToDataModel()
+
+    Repo -> DB : UPDATE VesselVisitNotifications\nSET Status = 3,\nDecisionLogsJson = {...},\nUpdatedAt = {...}\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : confirmation
+    deactivate DB
+
+    Repo --> Service : confirmation
+    deactivate Repo
+
+    Service -> Service : VesselVisitNotificationMapper.ToDto()
+    Service --> Controller : VesselVisitNotificationResponseDTO
+    deactivate Service
+
+    Controller --> WAC : OK(200) + updated notification with reason
+    deactivate Controller
+
+    WAC --> PAO : displays rejection confirmation and reason
+    deactivate WAC
+
+end
+
+deactivate PAO
+
+alt Representative Updates Rejected Notification
+
+    actor "Shipping Agent\nRepresentative" as REP
+    activate REP
+
+    REP -> WAC : requests to update rejected notification {id}
+    activate WAC
+
+    WAC -> Controller : GET /api/VesselVisitNotification/{id}
+    activate Controller
+
+    Controller -> Service : GetById(id)
+    activate Service
+
+    Service -> Repo : GetById(VesselVisitNotificationId)
+    activate Repo
+
+    Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : VesselVisitNotificationDataModel
+    deactivate DB
+
+    Repo --> Service : VesselVisitNotification
+    deactivate Repo
+
+    Service --> Controller : VesselVisitNotificationResponseDTO
+    deactivate Service
+
+    Controller --> WAC : OK(200) + notification details
+    deactivate Controller
+
+    WAC --> REP : displays rejected notification with reason
+    deactivate WAC
+
+    REP -> WAC : provides updated data\n(EstimatedArrival, CargoManifest, etc.)
+    activate WAC
+
+    WAC -> Controller : PUT /api/VesselVisitNotification/{id}\n+ UpdateVesselVisitNotificationDTO
+    activate Controller
+
+    Controller -> Service : UpdateNotification(id, dto)
+    activate Service
+
+    Service -> Repo : GetById(VesselVisitNotificationId)
+    activate Repo
+
+    Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : VesselVisitNotificationDataModel
+    deactivate DB
+
+    Repo --> Service : VesselVisitNotification
+    deactivate Repo
+
+    Service -> Domain : UpdateDetails(EstimatedArrival, CargoManifest, ...)
+    activate Domain
+
+    Domain -> Domain : validate new data
+    Domain -> Domain : update fields
+    Domain -> Domain : update UpdatedAt timestamp
+
+    Domain --> Service : notification updated
+    deactivate Domain
+
+    Service -> Repo : Update(VesselVisitNotification)
+    activate Repo
+
+    Repo -> DB : UPDATE VesselVisitNotifications\nSET EstimatedArrival = {...},\nCargoManifestJson = {...},\nUpdatedAt = {...}\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : confirmation
+    deactivate DB
+
+    Repo --> Service : confirmation
+    deactivate Repo
+
+    Service --> Controller : VesselVisitNotificationResponseDTO
+    deactivate Service
+
+    Controller --> WAC : OK(200) + updated notification
+    deactivate Controller
+
+    WAC --> REP : displays update confirmation
+    deactivate WAC
+
+    REP -> WAC : requests to resubmit for review
+    activate WAC
+
+    WAC -> Controller : PATCH /api/VesselVisitNotification/{id}/submit
+    activate Controller
+
+    Controller -> Service : SubmitNotification(id)
+    activate Service
+
+    Service -> Repo : GetById(VesselVisitNotificationId)
+    activate Repo
+
+    Repo -> DB : SELECT * FROM VesselVisitNotifications\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : VesselVisitNotificationDataModel
+    deactivate DB
+
+    Repo --> Service : VesselVisitNotification
+    deactivate Repo
+
+    Service -> Domain : SubmitNotification()
+    activate Domain
+
+    Domain -> Domain : validate status (must be InProgress)
+    Domain -> Domain : set Status = Pending
+    Domain -> Domain : update UpdatedAt timestamp
+
+    Domain --> Service : notification submitted
+    deactivate Domain
+
+    Service -> Repo : Update(VesselVisitNotification)
+    activate Repo
+
+    Repo -> DB : UPDATE VesselVisitNotifications\nSET Status = 1,\nUpdatedAt = {...}\nWHERE Id = {id}
+    activate DB
+
+    DB --> Repo : confirmation
+    deactivate DB
+
+    Repo --> Service : confirmation
+    deactivate Repo
+
+    Service --> Controller : VesselVisitNotificationResponseDTO
+    deactivate Service
+
+    Controller --> WAC : OK(200) + submitted notification
+    deactivate Controller
+
+    WAC --> REP : displays submission confirmation
+    deactivate WAC
+
+    deactivate REP
+
+end
+
+@enduml

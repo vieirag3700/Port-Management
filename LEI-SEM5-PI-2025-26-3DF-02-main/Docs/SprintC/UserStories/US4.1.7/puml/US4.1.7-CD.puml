@@ -1,0 +1,221 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+title Class Diagram (CD) - Creation of a Vessel Visit Execution (VVE) Record Upon Vessel Arrival (Level 4)
+
+package "Angular Frontend (Implementation)" {
+  class VesselVisitExecutionFormComponent <<component>> {
+    -vveForm: FormGroup
+    -isEditMode: boolean
+    -isViewMode: boolean
+    -vveId: string | null
+    -loading: boolean
+    -error: string | null
+    -successMessage: string | null
+    -availableVVNs: VesselVisitNotification[]
+    -selectedVVN: VesselVisitNotification | null
+    -selectedVvnId: number | null
+    +ngOnInit(): void
+    +loadAvailableVVNs(): void
+    +loadVVE(): void
+    +onVVNSelected(vvnId: number | null): void
+    +onSubmit(): void
+    +cancel(): void
+  }
+
+  class VesselVisitExecutionService <<service>> {
+    -apiUrl: string
+    -http: HttpClient
+    +getAll(filters?): Observable<VesselVisitExecution[]>
+    +getById(id: string): Observable<VesselVisitExecution>
+    +create(request: CreateVesselVisitExecutionRequest): Observable<VesselVisitExecution>
+    +update(id: string, request: Partial<VesselVisitExecution>): Observable<void>
+    +delete(id: string): Observable<void>
+    +complete(id: string, request: CompleteVesselVisitExecutionRequest): Observable<VesselVisitExecution>
+    +getPlannedOperationsFromVVN(vvnId: number): Observable<any[]>
+  }
+
+  class VesselVisitNotificationService <<service>> {
+    -apiUrl: string
+    -http: HttpClient
+    +getByStatus(status: string): Observable<VesselVisitNotification[]>
+    +getById(id: number): Observable<VesselVisitNotification>
+  }
+
+  class VesselVisitExecution <<dto>> {
+    +id: string
+    +vveId: string
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +plannedArrival?: string
+    +plannedDeparture?: string
+    +actualArrival: string
+    +actualDeparture?: string
+    +berth: string
+    +createdBy: string
+    +createdAt: string
+    +lastModifiedAt?: string
+    +status: string
+    +notes?: string
+    +executedOperations?: ExecutedOperation[]
+    +auditTrail?: AuditEntry[]
+  }
+
+  class CreateVesselVisitExecutionRequest <<dto>> {
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +plannedArrival?: string
+    +plannedDeparture?: string
+    +actualArrival: string
+    +actualDeparture?: string
+    +berth: string
+    +notes?: string
+    +executedOperations?: ExecutedOperation[]
+  }
+
+  class CompleteVesselVisitExecutionRequest <<dto>> {
+    +actualUnberthTime: string
+    +actualPortDeparture: string
+  }
+
+  class VesselVisitNotification <<dto>> {
+    +id: number
+    +estimatedArrival: string
+    +estimatedDeparture?: string
+    +status: string
+    +preferredDockId?: string
+  }
+
+  class ExecutedOperation <<dto>> {
+    +id?: string
+    +plannedOperationId?: string
+    +operationType: string
+    +containerId?: string
+    +containerType?: string
+    +weightKg?: number
+    +bay?: number
+    +row?: number
+    +tier?: number
+    +plannedStartTime?: string
+    +plannedEndTime?: string
+    +actualStartTime?: string
+    +actualEndTime?: string
+    +status: string
+    +craneId?: string
+    +staffId?: string
+    +storageAreaId?: string
+    +resourcesUsed?: string
+    +delayMinutes?: number
+    +notes?: string
+    +modifiedBy?: string
+    +modifiedAt?: string
+  }
+
+  class AuditEntry <<dto>> {
+    +id?: string
+    +action: string
+    +performedBy: string
+    +performedAt: string
+    +details?: string
+  }
+
+  VesselVisitExecutionFormComponent --> VesselVisitExecutionService : uses
+  VesselVisitExecutionFormComponent --> VesselVisitNotificationService : uses
+  VesselVisitExecutionService --> HttpClient : uses
+  VesselVisitNotificationService --> HttpClient : uses
+  VesselVisitExecutionFormComponent ..> VesselVisitExecution : reads/writes
+}
+
+package "NodeJS Backend API (oem-api)" {
+  class VesselVisitExecutionController <<controller>> {
+    +getAll(req, res): Promise<void>
+    +getById(req, res): Promise<void>
+    +create(req, res): Promise<void>
+    +update(req, res): Promise<void>
+    +remove(req, res): Promise<void>
+    +complete(req, res): Promise<void>
+  }
+
+  class VesselVisitExecutionService <<service>> {
+    +listVves(filters): Promise<VesselVisitExecution[]>
+    +getVve(id: string): Promise<VesselVisitExecution | null>
+    +createVve(req, payload: CreateVesselVisitExecutionRequest): Promise<VesselVisitExecution>
+    +updateVve(id: string, payload: Partial<VesselVisitExecution>, user): Promise<VesselVisitExecution | null>
+    +deleteVve(id: string, user): Promise<boolean>
+    +completeVve(id: string, payload: CompleteVesselVisitExecutionRequest, user): Promise<VesselVisitExecution | null>
+  }
+
+  class VesselVisitExecutionRepository <<repository>> {
+    +findAll(): Promise<VesselVisitExecution[]>
+    +findById(id: string): Promise<VesselVisitExecution | null>
+    +findByVvnId(vvnId: number): Promise<VesselVisitExecution | null>
+    +create(data: any): Promise<VesselVisitExecution>
+    +save(doc: any): Promise<VesselVisitExecution>
+    +delete(id: string): Promise<boolean>
+  }
+
+  class VesselVisitExecutionDocument <<document>> {
+    +id: string
+    +vveId: string
+    +vvnId: number
+    +vesselId: string
+    +vesselName: string
+    +plannedArrival?: Date
+    +plannedDeparture?: Date
+    +actualArrival: Date
+    +actualDeparture: Date
+    +berth: string
+    +createdBy: string
+    +createdAt: Date
+    +lastModifiedAt?: Date
+    +status: string
+    +notes?: string
+    +executedOperations: ExecutedOperationDocument[]
+    +auditTrail: AuditEntryDocument[]
+  }
+
+  class ExecutedOperationDocument <<document>> {
+    +id: string
+    +vesselVisitExecutionId: string
+    +plannedOperationId: string
+    +operationType: string
+    +containerId: string
+    +containerType: string
+    +weightKg: number
+    +bay: number
+    +row: number
+    +tier: number
+    +plannedStartTime: Date
+    +plannedEndTime: Date
+    +actualStartTime: Date
+    +actualEndTime: Date
+    +status: string
+    +craneId: string
+    +staffId: string
+    +storageAreaId: string
+    +resourcesUsed: string
+    +delayMinutes: number
+    +notes: string
+    +modifiedBy: string
+    +modifiedAt: Date
+  }
+
+  class AuditEntryDocument <<document>> {
+    +id: string
+    +vesselVisitExecutionId: string
+    +action: string
+    +performedBy: string
+    +performedAt: Date
+    +details: string
+  }
+
+  VesselVisitExecutionController --> VesselVisitExecutionService : uses
+  VesselVisitExecutionService --> VesselVisitExecutionRepository : uses
+  VesselVisitExecutionRepository --> VesselVisitExecutionDocument : manages
+  VesselVisitExecutionDocument "1" o-- "*" ExecutedOperationDocument
+  VesselVisitExecutionDocument "1" o-- "*" AuditEntryDocument
+}
+@enduml

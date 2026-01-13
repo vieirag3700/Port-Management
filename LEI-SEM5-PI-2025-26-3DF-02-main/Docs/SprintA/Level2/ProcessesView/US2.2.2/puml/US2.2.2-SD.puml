@@ -1,0 +1,47 @@
+﻿@startuml
+title Sequence Diagram (SD) - US2.2.2 - Register, update and search vessels
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+autonumber
+
+actor "Port Authority Officer" as PAO
+participant "Backend" as WA
+database "SQLite Database" as DB
+
+activate PAO
+alt User wants to register a new Vessel
+    PAO -> WA : asks to register a new vessel
+    activate WA
+    WA -> PAO : request vessel data
+    deactivate WA
+    PAO -> WA : provide the data
+    activate WA
+    WA -> WA : validate data
+    WA -> DB : insert new vessel record
+    activate DB
+    DB --> WA : notification of the registration
+    deactivate DB
+    WA --> PAO : displays operation success
+    deactivate WA
+else User wants to update a Vessel
+    PAO -> WA : asks to update a vessel
+    activate WA
+    WA -> PAO : request vessel id
+    deactivate WA
+    PAO -> WA : provide the id
+    activate WA
+    WA -> WA : validate id
+    WA -> PAO : request data
+    deactivate WA
+    PAO -> WA : provide updated data
+    activate WA
+    WA -> WA : validate data
+    WA -> DB : update the vessel record
+    activate DB
+    DB --> WA : notification of the update
+    deactivate DB
+    WA --> PAO : displays operation success
+    deactivate WA
+end
+@enduml

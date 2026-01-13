@@ -1,0 +1,53 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Sequence Diagram (SD) - US3.2.2 - Load Internal Authorization Role (Level 2)
+
+autonumber
+
+actor "System User" as User
+participant ":Frontend\n(Angular SPA)" as Frontend
+participant ":Backend\n(ASP.NET Core API)" as Backend
+participant ":Database" as DB
+
+activate User
+
+note over User, Frontend
+User authenticated via Keycloak (valid token)
+end note
+
+User -> Frontend : application loads after IAM login
+activate Frontend
+
+Frontend -> Backend : GET /api/user/role\nAuthorization: Bearer {token}
+activate Backend
+
+Backend -> Backend : validate JWT (JwtBearer Middleware)
+
+Backend -> DB : SELECT * FROM Users\nWHERE ExternalId = sub
+activate DB
+
+alt role exists and active
+    DB --> Backend : user + role + permissions
+    Backend --> Frontend : 200 OK { role, permissions }
+else missing or inactive
+    DB --> Backend : null
+    Backend --> Frontend : 403 Forbidden { error }
+end
+
+deactivate DB
+deactivate Backend
+
+alt role loaded
+    Frontend -> Frontend : store role (AuthorizationService)\nbuild menu (MenuService)
+    Frontend --> User : display allowed menu options
+else access denied
+    Frontend --> User : show Access Denied / block navigation
+end
+
+deactivate Frontend
+deactivate User
+
+@enduml
